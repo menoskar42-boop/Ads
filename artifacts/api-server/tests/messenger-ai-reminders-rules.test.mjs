@@ -5,6 +5,7 @@ import {
   createAiReminder,
   hasAiRemindersSchema,
   listAiReminders,
+  processOneDueAiReminder,
 } from "../src/lib/messenger-ai-reminders.ts";
 import {
   createAiMessageRule,
@@ -101,4 +102,40 @@ test("message-rule listing and deletion are scoped to the rule owner", async () 
   const deletion = pool.calls.find((call) => call.sql.includes("DELETE FROM messenger_ai_message_rules"));
   assert.ok(deletion.sql.includes("id = $1 AND user_id = $2"));
   assert.deepEqual(deletion.values, ["rule-1", "owner-a"]);
+});
+
+test("due reminder worker claims one row with SKIP LOCKED and marks it sent", async () => {
+  const previous = {
+    publicKey: process.env.VAPID_PUBLIC_KEY,
+    privateKey: process.env.VAPID_PRIVATE_KEY,
+    subject: process.env.VAPID_SUBJECT,
+  };
+  delete process.env.VAPID_PUBLIC_KEY;
+  delete process.env.VAPID_PRIVATE_KEY;
+  delete process.env.VAPID_SUBJECT;
+  const calls = [];
+  const connection = {
+    async query(sql, values = []) {
+      calls.push({ sql, values });
+      if (sql.includes("FOR UPDATE SKIP LOCKED")) {
+        return { rows: [{ id: "r-1", user_id: "u-1", text: "اجتماع", due_at: new Date(), status: "pending" }] };
+      }
+      return { rows: [] };
+    },
+    release() {},
+  };
+  const pool = {
+    async query(sql, values = []) { calls.push({ sql, values }); return { rows: [] }; },
+    async connect() { return connection; },
+  };
+  try {
+    assert.equal(await processOneDueAiReminder(pool), true);
+    assert.ok(calls.some((call) => call.sql.includes("FOR UPDATE SKIP LOCKED")));
+    assert.ok(calls.some((call) => call.sql.includes("SET status = 'sent'")));
+    assert.ok(calls.some((call) => call.sql === "COMMIT"));
+  } finally {
+    if (previous.publicKey !== undefined) process.env.VAPID_PUBLIC_KEY = previous.publicKey;
+    if (previous.privateKey !== undefined) process.env.VAPID_PRIVATE_KEY = previous.privateKey;
+    if (previous.subject !== undefined) process.env.VAPID_SUBJECT = previous.subject;
+  }
 });
