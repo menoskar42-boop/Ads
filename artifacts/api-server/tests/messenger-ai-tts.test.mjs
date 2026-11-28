@@ -78,7 +78,9 @@ test("Gemini TTS selects the male voice and validates text and key", async () =>
 });
 
 test("Gemini TTS maps quota and malformed responses to safe errors", async () => {
-  assert.equal((await synthesizeGeminiSpeech("key", "Hello", "female", fakeSpeech(429).fetcher)).status, 429);
+  const limited = await synthesizeGeminiSpeech("key", "Hello", "female", fakeSpeech(429).fetcher);
+  assert.equal(limited.status, 429);
+  assert.equal(limited.error, "وصلت للحد المسموح من استخدام Oscar AI حاليًا. استنى دقيقة وجرب تاني.");
   const malformed = await synthesizeGeminiSpeech("key", "Hello", "female", async () => Response.json({ candidates: [] }));
   assert.equal(malformed.status, 502);
 });
