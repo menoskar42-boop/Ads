@@ -154,6 +154,7 @@ export function buildTurnRequest(
   options: GeminiLiveOptions,
   search: boolean,
   withAudio: boolean,
+  includeMessengerTools = true,
 ) {
   const live = buildGeminiLiveSetup({
     ...options,
@@ -175,7 +176,9 @@ export function buildTurnRequest(
       ],
     },
     contents,
-    tools: live.tools,
+    tools: includeMessengerTools
+      ? live.tools
+      : live.tools.filter((tool) => "googleSearch" in tool),
     generationConfig: { temperature: 0.5, maxOutputTokens: 800 },
   };
 }
@@ -232,19 +235,20 @@ async function runTurn(
   options: GeminiLiveOptions,
   withAudio: boolean,
   fetcher: Fetcher,
+  includeMessengerTools = true,
 ): Promise<TurnReply | TurnFailure> {
   // Ground changing facts by default in turn-based mode. Set GEMINI_TURN_SEARCH=off
   // only when grounding is intentionally disabled or unavailable for this deployment.
   const searchOn = process.env.GEMINI_TURN_SEARCH !== "off";
   let result = await callGemini(
     apiKey,
-    buildTurnRequest(contents, options, searchOn, withAudio),
+    buildTurnRequest(contents, options, searchOn, withAudio, includeMessengerTools),
     fetcher,
   );
   if (!result.payload && searchOn && result.status === 400) {
     result = await callGemini(
       apiKey,
-      buildTurnRequest(contents, options, false, withAudio),
+      buildTurnRequest(contents, options, false, withAudio, includeMessengerTools),
       fetcher,
     );
   }
@@ -280,6 +284,7 @@ export async function listenAndRespond(
   rawHistory: unknown,
   options: GeminiLiveOptions,
   fetcher: Fetcher = fetch,
+  includeMessengerTools = true,
 ): Promise<TurnReply | TurnFailure> {
   if (!apiKey?.trim())
     return { ok: false, status: 503, error: "Oscar AI مش متاح" };
@@ -309,6 +314,7 @@ export async function listenAndRespond(
       options,
       true,
       fetcher,
+      includeMessengerTools,
     );
   } catch {
     return { ok: false, status: 502, error: REPLY_ERROR };
@@ -379,6 +385,7 @@ export async function respondTurn(
   rawContents: unknown,
   options: GeminiLiveOptions,
   fetcher: Fetcher = fetch,
+  includeMessengerTools = true,
 ): Promise<TurnReply | TurnFailure> {
   if (!apiKey?.trim())
     return { ok: false, status: 503, error: "Oscar AI مش متاح" };
@@ -386,7 +393,7 @@ export async function respondTurn(
   if (!contents)
     return { ok: false, status: 400, error: "بيانات المحادثة غير صحيحة." };
   try {
-    return await runTurn(apiKey, contents, options, false, fetcher);
+    return await runTurn(apiKey, contents, options, false, fetcher, includeMessengerTools);
   } catch {
     return { ok: false, status: 502, error: REPLY_ERROR };
   }
