@@ -1,4 +1,10 @@
 import { useAuth } from "@clerk/expo";
+import * as Crypto from "expo-crypto";
+import { fetch as expoFetch } from "expo/fetch";
+import { File } from "expo-file-system";
+import { useAudioPlayer } from "expo-audio";
+import { VoiceMessageModal } from "../components/VoiceMessageModal";
+import { WebVoiceMessageModal } from "../components/WebVoiceMessageModal";
 import { Ionicons } from "@expo/vector-icons";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
@@ -7,7 +13,7 @@ import { Screen } from "../components/Screen";
 import { apiUrl } from "../lib/api";
 import { colors } from "../lib/theme";
 
-type ChatMessage = { id: string; role: "user" | "assistant"; content: string; createdAt: string };
+type ChatMessage = { id: string; role: "user" | "assistant"; content: string; inputType?: "text" | "voice"; responseType?: "text" | "voice" | null; createdAt: string };
 type ChatData = { conversation: { id: string; responseMode: "auto" | "text" | "voice" }; messages: ChatMessage[] };
 
 export default function OscarAiChatScreen() {
@@ -18,6 +24,10 @@ export default function OscarAiChatScreen() {
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
+  const [voiceVisible, setVoiceVisible] = useState(false);
+  const [voiceBusy, setVoiceBusy] = useState(false);
+  const [voiceOverride, setVoiceOverride] = useState<"auto" | "text" | "voice">("auto");
+  const audioPlayer = useAudioPlayer(null);
   const list = useRef<FlatList<ChatMessage>>(null);
 
   const request = useCallback(async (method: "GET" | "POST", body?: unknown) => {
@@ -46,6 +56,43 @@ export default function OscarAiChatScreen() {
 
   useEffect(() => { if (isLoaded && isSignedIn) void load(); }, [isLoaded, isSignedIn, load]);
 
+  const playReplyAudio = async (base64: string, mimeType: string) => {
+    const uri = `data:${mimeType};base64,${base64}`;
+    audioPlayer.replace({ uri });
+    audioPlayer.play();
+  };
+
+  const sendVoice = async (uri: string, _durationMs: number, contentType: "audio/mp4" | "audio/webm") => {
+    setVoiceBusy(true);
+    setError("");
+    try {
+      const token = await getToken();
+      if (!token) throw new Error("انتهت جلسة الدخول. سجّل الدخول مرة أخرى.");
+      const file = Platform.OS === "web"
+        ? await expoFetch(uri).then((r) => { if (!r.ok) throw new Error("تعذر قراءة التسجيل."); return r.blob(); })
+        : new File(uri);
+      const audioBytes = new Uint8Array(await file.arrayBuffer());
+      if (!audioBytes.length || audioBytes.length > 3 * 1024 * 1024) throw new Error("التسجيل أكبر من الحد المسموح.");
+      const meta = new TextEncoder().encode(JSON.stringify({ mimeType: contentType, responseType: voiceOverride === "auto" ? undefined : voiceOverride }));
+      const framed = new Uint8Array(4 + meta.length + audioBytes.length);
+      new DataView(framed.buffer).setUint32(0, meta.length, false);
+      framed.set(meta, 4);
+      framed.set(audioBytes, 4 + meta.length);
+      const response = await expoFetch(apiUrl("/api/messenger/ai/chat/voice"), {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/octet-stream" },
+        body: framed,
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(typeof data.error === "string" ? data.error : "تعذر إرسال التسجيل.");
+      setChat((current) => current ? { ...current, messages: [...current.messages, data.message, data.reply] } : current);
+      if (data.audio && data.audioMimeType) await playReplyAudio(data.audio, data.audioMimeType);
+      requestAnimationFrame(() => list.current?.scrollToEnd({ animated: true }));
+    } finally {
+      setVoiceBusy(false);
+    }
+  };
+
   const send = async () => {
     const content = draft.trim();
     if (!content || sending) return;
@@ -53,8 +100,9 @@ export default function OscarAiChatScreen() {
     setSending(true);
     setError("");
     try {
-      const data = await request("POST", { content, inputType: "text" });
+      const data = await request("POST", { content, inputType: "text", responseType: voiceOverride === "auto" ? undefined : voiceOverride });
       setChat((current) => current ? { ...current, messages: [...current.messages, data.message, data.reply] } : current);
+      if (data.audio && data.audioMimeType) await playReplyAudio(data.audio, data.audioMimeType);
       requestAnimationFrame(() => list.current?.scrollToEnd({ animated: true }));
     } catch (e) {
       setDraft(content);
@@ -78,18 +126,26 @@ export default function OscarAiChatScreen() {
           data={chat?.messages ?? []}
           keyExtractor={(item) => item.id}
           ListEmptyComponent={<View style={styles.welcome}><Ionicons name="sparkles" size={30} color={colors.blue} /><Text style={styles.welcomeTitle}>أهلاً بيك، أنا Oscar</Text><Text style={styles.welcomeText}>اكتب سؤالك أو ابعتلي اللي محتاج مساعدة فيه.</Text></View>}
-          renderItem={({ item }) => <View style={[styles.bubble, item.role === "user" ? styles.userBubble : styles.aiBubble]}><Text style={styles.messageText}>{item.content}</Text></View>}
+          renderItem={({ item }) => <View style={[styles.bubble, item.role === "user" ? styles.userBubble : styles.aiBubble]}><Text style={styles.messageText}>{item.content}</Text>{item.role === "assistant" && item.responseType === "voice" ? <Text style={styles.voiceLabel}>رد صوتي</Text> : null}</View>}
         />
       )}
       {!!error && <Text style={styles.error}>{error}</Text>}
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <View style={styles.composer}>
+          <Pressable accessibilityRole="button" accessibilityLabel="تسجيل رسالة صوتية" onPress={() => setVoiceVisible(true)} style={styles.mic}>
+            <Ionicons name="mic" size={21} color={colors.blue} />
+          </Pressable>
           <TextInput value={draft} onChangeText={setDraft} placeholder="اكتب رسالة لـ Oscar..." placeholderTextColor={colors.muted} multiline maxLength={8000} style={styles.input} textAlign="right" />
           <Pressable disabled={!draft.trim() || sending} onPress={() => void send()} style={[styles.send, (!draft.trim() || sending) && styles.disabled]}>
             {sending ? <ActivityIndicator color="#fff" size="small" /> : <Ionicons name="send" size={19} color="#fff" />}
           </Pressable>
         </View>
       </KeyboardAvoidingView>
+      {Platform.OS === "web" ? (
+        <WebVoiceMessageModal visible={voiceVisible} busy={voiceBusy} maxDurationMs={120_000} maxBytes={3 * 1024 * 1024} onClose={() => setVoiceVisible(false)} onSend={sendVoice} />
+      ) : (
+        <VoiceMessageModal visible={voiceVisible} busy={voiceBusy} onClose={() => setVoiceVisible(false)} onSend={sendVoice} />
+      )}
     </Screen>
   );
 }
@@ -113,6 +169,8 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
   composer: { flexDirection: "row", alignItems: "flex-end", gap: 9, padding: 12, borderTopWidth: 1, borderTopColor: colors.border },
   input: { flex: 1, maxHeight: 120, minHeight: 44, borderRadius: 22, paddingHorizontal: 15, paddingVertical: 10, color: colors.text, backgroundColor: colors.surface, fontSize: 15 },
+  mic: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: colors.surface },
+  voiceLabel: { color: colors.blue, fontSize: 11, marginTop: 5, textAlign: "right" },
   send: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.blue, alignItems: "center", justifyContent: "center" },
   disabled: { opacity: 0.45 },
   error: { color: colors.red, paddingHorizontal: 14, paddingVertical: 6, textAlign: "right" },
