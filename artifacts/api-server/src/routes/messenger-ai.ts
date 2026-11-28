@@ -275,6 +275,85 @@ export function createMessengerAiRouter(dependencies: Dependencies = {}) {
     });
   });
 
+  router.post("/messenger/ai/chat/voice", requireAuth, parseTurnBody, async (req, res) => {
+    const pool = await reminderPool();
+    if (!pool) {
+      res.status(503).json({ error: "تخزين Messenger غير متاح." });
+      return;
+    }
+    const upload = parseTurnUpload(Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0));
+    if (!upload.ok) {
+      res.status(upload.status).json({ error: upload.error });
+      return;
+    }
+    const mimeType = baseAudioType(upload.context.mimeType);
+    if (!mimeType) {
+      res.status(415).json({ error: "نوع التسجيل مش مدعوم." });
+      return;
+    }
+    const userId = String(res.locals.userId);
+    const limited = reserveTurn(userId, turnUsage);
+    if (limited) {
+      res.status(limited.status).json({ error: limited.error });
+      return;
+    }
+    const history = await getOscarAiChatHistory(pool, userId);
+    if (!history.ok) {
+      res.status(history.status).json({ error: history.error });
+      return;
+    }
+    const generated = await listenAndRespond(
+      apiKey(), upload.audio, mimeType, history.contents, parseGeminiLiveOptions(upload.context), fetcher,
+    );
+    if (!generated.ok) {
+      res.status(generated.status).json({ error: generated.error });
+      return;
+    }
+    if (!generated.transcript.trim() || !generated.reply.trim() || generated.functionCalls.length) {
+      res.status(502).json({ error: "لم أستطع فهم التسجيل أو تجهيز رد نصي صالح. جرّب مرة أخرى." });
+      return;
+    }
+    const override = upload.context.responseType === "text" || upload.context.responseType === "voice"
+      ? upload.context.responseType
+      : null;
+    const responseType = override ?? (history.responseMode === "text" ? "text" : "voice");
+    const userMessage = await createOscarAiChatMessage(
+      pool, userId, generated.transcript, "voice", responseType,
+    );
+    if (!userMessage.ok) {
+      res.status(userMessage.status).json({ error: userMessage.error });
+      return;
+    }
+    const saved = await saveOscarAiAssistantMessage(
+      pool, userId, userMessage.conversationId, generated.reply, responseType,
+    );
+    if (!saved.ok) {
+      res.status(saved.status).json({ error: saved.error });
+      return;
+    }
+    if (responseType === "voice") {
+      const speechLimit = reserveTurn(userId, turnUsage, Date.now(), TURN_DAILY_LIMIT);
+      if (speechLimit) {
+        res.status(speechLimit.status).json({ error: speechLimit.error });
+        return;
+      }
+      const speech = await synthesizeGeminiSpeech(apiKey(), generated.reply, "female", fetcher);
+      if (!speech.ok) {
+        res.status(speech.status).json({ error: speech.error });
+        return;
+      }
+      res.status(201).json({
+        message: userMessage.message,
+        reply: saved.message,
+        responseType,
+        audio: speech.audio.toString("base64"),
+        audioMimeType: speech.mimeType,
+      });
+      return;
+    }
+    res.status(201).json({ message: userMessage.message, reply: saved.message, responseType });
+  });
+
   router.post("/messenger/ai/live-session", requireAuth, async (req, res) => {
     const userId = String(res.locals.userId);
     const options = parseGeminiLiveOptions(req.body);
