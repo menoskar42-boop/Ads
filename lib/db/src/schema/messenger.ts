@@ -264,3 +264,44 @@ export const messengerConversationSettings = pgTable(
     ),
   ],
 );
+
+
+export const messengerAiReminders = pgTable(
+  "messenger_ai_reminders",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id").notNull().references(() => messengerProfiles.userId, { onDelete: "cascade" }),
+    text: text("text").notNull(),
+    dueAt: timestamp("due_at", { withTimezone: true }).notNull(),
+    status: text("status").notNull().default("pending"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+  },
+  (table) => [
+    check("messenger_ai_reminders_text_check", sql`length(${table.text}) BETWEEN 1 AND 300`),
+    check("messenger_ai_reminders_status_check", sql`${table.status} IN ('pending', 'sent', 'cancelled', 'failed')`),
+    index("messenger_ai_reminders_due_idx").on(table.status, table.dueAt),
+    index("messenger_ai_reminders_user_idx").on(table.userId, table.status),
+  ],
+);
+
+export const messengerAiMessageRules = pgTable(
+  "messenger_ai_message_rules",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id").notNull().references(() => messengerProfiles.userId, { onDelete: "cascade" }),
+    conversationId: text("conversation_id").notNull().references(() => messengerConversations.id, { onDelete: "cascade" }),
+    action: text("action").notNull(),
+    replyText: text("reply_text"),
+    repeat: boolean("repeat").notNull().default(false),
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    lastFiredAt: timestamp("last_fired_at", { withTimezone: true }),
+  },
+  (table) => [
+    check("messenger_ai_message_rules_action_check", sql`${table.action} IN ('ring', 'reply')`),
+    check("messenger_ai_message_rules_reply_check", sql`(${table.action} = 'reply') = (${table.replyText} IS NOT NULL)`),
+    check("messenger_ai_message_rules_reply_text_check", sql`${table.replyText} IS NULL OR length(${table.replyText}) BETWEEN 1 AND 300`),
+    index("messenger_ai_message_rules_conv_idx").on(table.conversationId),
+  ],
+);
