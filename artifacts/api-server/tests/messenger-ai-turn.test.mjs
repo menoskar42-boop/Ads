@@ -134,6 +134,7 @@ test("search falls back once on 400, never retries 429", async () => {
     const busy = geminiReply([], 429);
     const result = await listenAndRespond("key", Buffer.from("a"), "audio/webm", [], {}, busy.fetcher);
     assert.equal(result.status, 429);
+    assert.equal(result.error, "وصلت للحد المسموح من استخدام Oscar AI حاليًا. استنى دقيقة وجرب تاني.");
     assert.equal(busy.calls.length, 1);
     assert.match(buildTurnRequest([], {}, false, true).systemInstruction.parts[0].text, /مفيش بحث جوجل/);
   } finally {
