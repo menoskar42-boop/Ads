@@ -160,7 +160,7 @@ export async function processOneDueAiReminder(pool: ReminderPool): Promise<boole
         { urgency: "high", TTL: 3600 },
       );
     }
-    logger.info({ reminderId: reminder.id }, "Oscar AI reminder delivered");
+    logger.info("Oscar AI reminder delivery processed");
     return true;
   } catch (error) {
     if (inTransaction) await connection.query("ROLLBACK").catch(() => undefined);
