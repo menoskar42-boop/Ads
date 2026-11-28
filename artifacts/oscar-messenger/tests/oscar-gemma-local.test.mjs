@@ -7,6 +7,9 @@ const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 test("Gemma local preview is opt-in and uses the official LiteRT-LM browser runtime", () => {
   const component = read("../components/OscarGemmaLocalSettings.tsx");
   assert.match(component, /litert-community\/gemma-4-E2B-it-litert-lm/);
+  assert.match(component, /gemma-4-E2B-it-web\.litertlm/);
+  assert.match(component, /window\.open\(MODEL_URI/);
+  assert.match(component, /2\.01 جيجابايت/);
   assert.match(component, /cdn\.jsdelivr\.net\/npm\/@litert-lm\/core/);
   assert.match(component, /new Function\("url", "return import\(url\)"\)/);
   assert.match(component, /navigator as Navigator/);
