@@ -10,6 +10,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { ErrorBoundary } from "../components/ErrorBoundary";
+import { OscarAiReminderMonitor } from "../components/OscarAiReminderMonitor";
 import { setAuthTokenGetter } from "../lib/api";
 import { cleanupExpiredTemporaryDrafts } from "../lib/temporary-drafts";
 import {
@@ -58,7 +59,7 @@ function MessengerRealtimeBridge() {
 }
 
 function AppRoutes() {
-  const { isLoaded, isSignedIn } = useAuth();
+  const { isLoaded, isSignedIn, getToken } = useAuth();
   const [loadingTimedOut, setLoadingTimedOut] = useState(false);
 
   useEffect(() => {
@@ -91,6 +92,7 @@ function AppRoutes() {
     <>
       <AuthTokenBridge />
       {isSignedIn && <MessengerRealtimeBridge />}
+      {Platform.OS === "web" && isSignedIn && <OscarAiReminderMonitor getToken={getToken} />}
       <Stack
         screenOptions={{
           headerShown: false,
