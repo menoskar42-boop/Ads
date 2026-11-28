@@ -8,6 +8,11 @@ import {
 } from "../lib/messenger-ai-live.ts";
 import { synthesizeGeminiSpeech } from "../lib/messenger-ai-tts.ts";
 import {
+  createOscarAiChatMessage,
+  getOscarAiChat,
+  updateOscarAiChatResponseMode,
+} from "../lib/messenger-ai-chat.ts";
+import {
   cancelAiReminder,
   createAiReminder,
   listAiReminders,
@@ -165,6 +170,67 @@ export function createMessengerAiRouter(dependencies: Dependencies = {}) {
       return;
     }
     res.json({ deleted: result.deleted });
+  });
+
+  // Persistent Oscar AI chat storage. The schema is checked at runtime so
+  // deployments remain safe until migration 0018 is explicitly applied.
+  router.get("/messenger/ai/chat", requireAuth, async (_req, res) => {
+    const pool = await reminderPool();
+    if (!pool) {
+      res.status(503).json({ error: "تخزين Messenger غير متاح." });
+      return;
+    }
+    const result = await getOscarAiChat(pool, String(res.locals.userId));
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    res.json({ conversation: result.conversation, messages: result.messages });
+  });
+
+  router.patch("/messenger/ai/chat/preferences", requireAuth, async (req, res) => {
+    const pool = await reminderPool();
+    if (!pool) {
+      res.status(503).json({ error: "تخزين Messenger غير متاح." });
+      return;
+    }
+    const mode = req.body?.responseMode;
+    if (mode !== "auto" && mode !== "text" && mode !== "voice") {
+      res.status(400).json({ error: "اختيار طريقة الرد غير صالح." });
+      return;
+    }
+    const result = await updateOscarAiChatResponseMode(pool, String(res.locals.userId), mode);
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    res.json({ responseMode: result.responseMode });
+  });
+
+  router.post("/messenger/ai/chat/messages", requireAuth, async (req, res) => {
+    const pool = await reminderPool();
+    if (!pool) {
+      res.status(503).json({ error: "تخزين Messenger غير متاح." });
+      return;
+    }
+    const content = typeof req.body?.content === "string" ? req.body.content : "";
+    const inputType = req.body?.inputType === "voice" ? "voice" : "text";
+    const responseType =
+      req.body?.responseType === "voice" || req.body?.responseType === "text"
+        ? req.body.responseType
+        : null;
+    const result = await createOscarAiChatMessage(
+      pool,
+      String(res.locals.userId),
+      content,
+      inputType,
+      responseType,
+    );
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    res.status(201).json({ message: result.message, conversationId: result.conversationId });
   });
 
   router.post("/messenger/ai/live-session", requireAuth, async (req, res) => {
