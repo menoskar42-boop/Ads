@@ -163,8 +163,11 @@ export async function processIncomingAiMessageRules(
           `UPDATE messenger_ai_message_rules
            SET last_fired_at = now()
            WHERE id = $1
-             AND (action <> 'reply' OR last_fired_at IS NULL
-                  OR last_fired_at < now() - interval '10 minutes')
+             AND (
+               last_fired_at IS NULL
+               OR (action = 'reply' AND last_fired_at < now() - interval '10 minutes')
+               OR (action = 'ring' AND last_fired_at < now() - interval '5 seconds')
+             )
            RETURNING id`,
           [rule.id],
         );
