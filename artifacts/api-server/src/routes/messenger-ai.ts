@@ -8,6 +8,11 @@ import {
 } from "../lib/messenger-ai-live.ts";
 import { synthesizeGeminiSpeech } from "../lib/messenger-ai-tts.ts";
 import {
+  cancelAiReminder,
+  createAiReminder,
+  listAiReminders,
+} from "../lib/messenger-ai-reminders.ts";
+import {
   baseAudioType,
   listenAndRespond,
   listenAndReplyForCall,
@@ -45,6 +50,63 @@ export function createMessengerAiRouter(dependencies: Dependencies = {}) {
     res.locals.userId = userId;
     next();
   };
+
+  const reminderPool = async () => {
+    if (!process.env.ADS_DATABASE_URL) return null;
+    const db = await import("@workspace/db");
+    return db.pool;
+  };
+
+  router.post("/messenger/ai/tools/remind", requireAuth, async (req, res) => {
+    if (req.body?.confirmed !== true) {
+      res.status(400).json({ error: "لازم تأكد التذكير الأول." });
+      return;
+    }
+    const pool = await reminderPool();
+    if (!pool) {
+      res.status(503).json({ error: "تخزين Messenger غير متاح." });
+      return;
+    }
+    const result = await createAiReminder(
+      pool,
+      String(res.locals.userId),
+      typeof req.body?.text === "string" ? req.body.text : "",
+      typeof req.body?.dueAt === "string" ? req.body.dueAt : "",
+    );
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    res.status(201).json({ reminder: result.reminder });
+  });
+
+  router.get("/messenger/ai/reminders", requireAuth, async (_req, res) => {
+    const pool = await reminderPool();
+    if (!pool) {
+      res.status(503).json({ error: "تخزين Messenger غير متاح." });
+      return;
+    }
+    const result = await listAiReminders(pool, String(res.locals.userId));
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    res.json({ reminders: result.reminders });
+  });
+
+  router.post("/messenger/ai/reminders/:id/cancel", requireAuth, async (req, res) => {
+    const pool = await reminderPool();
+    if (!pool) {
+      res.status(503).json({ error: "تخزين Messenger غير متاح." });
+      return;
+    }
+    const result = await cancelAiReminder(pool, String(res.locals.userId), String(req.params.id));
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    res.json({ cancelled: result.cancelled });
+  });
 
   router.post("/messenger/ai/live-session", requireAuth, async (req, res) => {
     const userId = String(res.locals.userId);
