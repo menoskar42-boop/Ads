@@ -18,6 +18,7 @@ import { InviteActions } from "../components/InviteActions";
 import { KeyboardAwareScrollViewCompat } from "../components/KeyboardAwareScrollViewCompat";
 import { PhoneNumberForm } from "../components/PhoneNumberForm";
 import { OscarAiManagementSettings } from "../components/OscarAiManagementSettings";
+import { OscarAiChatSettings } from "../components/OscarAiChatSettings";
 import { ProfileAvatarSettings } from "../components/ProfileAvatarSettings";
 import { Notice, PrimaryButton, Screen } from "../components/Screen";
 import {
@@ -84,6 +85,7 @@ export default function SettingsScreen() {
         </View>
       </View>
       {current && <ProfileAvatarSettings profile={current} />}
+      <OscarAiChatSettings />
       {current?.username && <InviteActions username={current.username} />}
       <View style={styles.shortcutsSection}>
         <Text style={styles.sectionTitle}>اختصارات التطبيق</Text>
