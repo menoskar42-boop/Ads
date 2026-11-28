@@ -21,6 +21,7 @@ export function OscarAiManagementSettings({
   const [reminders, setReminders] = useState<Reminder[]>([]);
   const [rules, setRules] = useState<Rule[]>([]);
   const [error, setError] = useState("");
+  const [migrationNeeded, setMigrationNeeded] = useState(false);
   const [busyId, setBusyId] = useState("");
 
   const refresh = async () => {
@@ -34,6 +35,8 @@ export function OscarAiManagementSettings({
       ]);
       const remindersPayload = await remindersResponse.json().catch(() => ({}));
       const rulesPayload = await rulesResponse.json().catch(() => ({}));
+      const needsMigration = remindersResponse.status === 503 || rulesResponse.status === 503;
+      setMigrationNeeded(needsMigration);
       if (remindersResponse.ok) setReminders(Array.isArray(remindersPayload.reminders) ? remindersPayload.reminders : []);
       else if (remindersResponse.status !== 503) setError(remindersPayload.error || "تعذر تحميل التذكيرات.");
       if (rulesResponse.ok) setRules(Array.isArray(rulesPayload.rules) ? rulesPayload.rules : []);
@@ -90,6 +93,11 @@ export function OscarAiManagementSettings({
   return (
     <View style={{ gap: 12, padding: 14, borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface }}>
       <Text style={{ color: colors.text, fontWeight: "800", fontSize: 16, textAlign: "right" }}>إدارة Oscar AI</Text>
+      {migrationNeeded && (
+        <Text style={{ color: colors.red, fontSize: 12, lineHeight: 20, textAlign: "right" }}>
+          التذكيرات وقواعد الرسائل تحتاج تحديث قاعدة البيانات (Migration 0017). لم يتم تطبيقه على قاعدة البيانات الحية.
+        </Text>
+      )}
       <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 19, textAlign: "right" }}>
         لو المتصفح أو الموبايل مقفول، يصل إشعار عادي بصوت الإشعارات. الرنين المتكرر وصوت أوسكار يحتاجان أن يكون التطبيق مفتوحًا.
       </Text>
