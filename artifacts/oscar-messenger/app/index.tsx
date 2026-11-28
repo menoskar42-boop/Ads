@@ -286,6 +286,33 @@ export default function InboxScreen() {
                 size={54}
               />
             </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="افتح محادثة Oscar AI"
+              onPress={() => router.push("/oscar-ai")}
+              style={({ pressed }) => ({
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 12,
+                marginTop: 18,
+                marginBottom: 10,
+                padding: 14,
+                borderRadius: 16,
+                borderWidth: 1,
+                borderColor: colors.blue,
+                backgroundColor: colors.surface,
+                opacity: pressed ? 0.75 : 1,
+              })}
+            >
+              <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.blue, alignItems: "center", justifyContent: "center" }}>
+                <Ionicons name="sparkles" size={23} color="#fff" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: colors.text, fontSize: 16, fontWeight: "700", textAlign: "right" }}>Oscar AI</Text>
+                <Text style={{ color: colors.muted, fontSize: 12, textAlign: "right", marginTop: 3 }}>محادثتك المستمرة مع مساعدك الذكي</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={19} color={colors.blue} />
+            </Pressable>
             <OscarAiAssistant getToken={getToken} />
             <View style={styles.messageSearch}>
               <Ionicons name="search-outline" size={19} color={colors.muted} />
