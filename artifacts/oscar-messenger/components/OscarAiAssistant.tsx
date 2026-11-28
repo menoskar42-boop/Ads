@@ -460,7 +460,7 @@ export function OscarAiAssistant({ getToken }: { getToken: () => Promise<string 
             messages: selected.map(({ message }) => ({
               sender: message.senderName,
               text: message.body.slice(0, 700),
-              created_at: (message.createdAt instanceof Date ? message.createdAt : new Date(String(message.createdAt))).toLocaleString("ar-EG", { timeZone: "Africa/Cairo" }),
+              created_at: new Date(String(message.createdAt)).toLocaleString("ar-EG", { timeZone: "Africa/Cairo" }),
             })),
           };
         }
@@ -475,7 +475,7 @@ export function OscarAiAssistant({ getToken }: { getToken: () => Promise<string 
             group,
             sender: message.senderName,
             text: message.body.slice(0, 700),
-            created_at: (message.createdAt instanceof Date ? message.createdAt : new Date(String(message.createdAt))).toLocaleString("ar-EG", { timeZone: "Africa/Cairo" }),
+            created_at: new Date(String(message.createdAt)).toLocaleString("ar-EG", { timeZone: "Africa/Cairo" }),
           })),
         };
       }
@@ -502,7 +502,7 @@ export function OscarAiAssistant({ getToken }: { getToken: () => Promise<string 
                 conversationId: conversation.id,
                 contactName: conversation.peer.nickname || conversation.peer.displayName || "جهة اتصال",
                 text: message.body.slice(0, 500),
-                createdAt: message.createdAt instanceof Date ? message.createdAt.toISOString() : String(message.createdAt),
+                createdAt: new Date(String(message.createdAt)).toISOString(),
                 senderId: message.senderId,
               }));
           } catch {
