@@ -6,12 +6,15 @@ const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 
 test("Gemma local preview is opt-in and uses the official LiteRT-LM browser runtime", () => {
   const component = read("../components/OscarGemmaLocalSettings.tsx");
-  assert.match(component, /https:\/\/huggingface\.co\/litert-community\/gemma-4-E2B-it-litert-lm\/resolve\/main\/gemma-4-E2B-it-web\.litertlm/);
+  assert.match(component, /https:\/\/oscar-gemma-model-proxy\.menoskar42\.workers\.dev\/gemma-4-E2B-it-web\.litertlm/);
+  assert.match(component, /github\.com\/menoskar42-boop\/Ads\/releases\/tag\/gemma-4-e2b-web-v1/);
+  assert.match(component, /يبث أوزان النموذج عبر الإنترنت/);
+  assert.match(component, /2\.01 جيجابايت من باقة الإنترنت/);
   assert.doesNotMatch(component, /MODEL_SIZE_BYTES|method: "HEAD"|public\/models/);
   assert.match(component, /دون تخزينه على خوادم Oscar أو قواعد بياناته/);
   assert.match(component, /gemma-4-E2B-it-web\.litertlm/);
   assert.match(component, /window\.open\(MODEL_URI/);
-  assert.match(component, /Hugging Face/);
+  assert.match(component, /GitHub Releases/);
   assert.match(component, /2\.01 جيجابايت/);
   assert.match(component, /cdn\.jsdelivr\.net\/npm\/@litert-lm\/core/);
   assert.match(component, /new Function\("url", "return import\(url\)"\)/);
