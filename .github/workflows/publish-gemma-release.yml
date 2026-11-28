@@ -1,0 +1,48 @@
+name: Publish Gemma model to GitHub Release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-gemma-model-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Download, verify, and publish Gemma web model
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Download official Gemma 4 E2B web model
+        shell: bash
+        run: |
+          set -euo pipefail
+          MODEL_URL="https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it-web.litertlm"
+          curl --fail --location --retry 5 --retry-all-errors --retry-delay 5 \
+            --output gemma-4-E2B-it-web.litertlm "$MODEL_URL"
+          actual_size="$(stat -c%s gemma-4-E2B-it-web.litertlm)"
+          expected_size="2008432640"
+          if [[ "$actual_size" != "$expected_size" ]]; then
+            echo "Unexpected model size: $actual_size bytes (expected $expected_size)"
+            exit 1
+          fi
+          echo "3a08e8d94e23b814ae5414469c370c503813949acb8ceaa17e4ebf8a35af35b5  gemma-4-E2B-it-web.litertlm" | sha256sum --check
+
+      - name: Create release and upload model asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="gemma-4-e2b-web-v1"
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" \
+              --title "Oscar Gemma 4 E2B Web Model v1" \
+              --notes "Official LiteRT Community Gemma 4 E2B web model. SHA-256 verified before publishing. Model inference runs in the user's browser through LiteRT-LM WebGPU; this release only hosts the static model file."
+          fi
+          gh release upload "$TAG" gemma-4-E2B-it-web.litertlm --clobber
+          echo "Published: https://github.com/${{ github.repository }}/releases/download/$TAG/gemma-4-E2B-it-web.litertlm"
