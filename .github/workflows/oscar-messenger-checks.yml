@@ -1,0 +1,56 @@
+name: Oscar Messenger Checks
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - claude/build-oscardevs-ads-mvp-8krfN
+    paths:
+      - 'artifacts/api-server/**'
+      - 'artifacts/oscar-messenger/**'
+      - 'lib/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'tsconfig.base.json'
+      - '.github/workflows/oscar-messenger-checks.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: oscar-messenger-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: TypeScript and focused AI tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Install workspace dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck API server
+        run: pnpm --filter @workspace/api-server typecheck
+
+      - name: Typecheck Oscar Messenger app
+        run: pnpm --filter @workspace/oscar-messenger typecheck
+
+      - name: Run focused Messenger AI tests
+        run: pnpm --filter @workspace/api-server exec tsx --test tests/messenger-ai-turn.test.mjs
