@@ -85,7 +85,7 @@ export async function synthesizeGeminiSpeech(
         ok: false,
         status: response.status === 429 ? 429 : 502,
         error: response.status === 429
-          ? "Gemini مشغول دلوقتى. استنى دقيقة وجرّب."
+          ? "وصلت للحد المسموح من استخدام Oscar AI حاليًا. استنى دقيقة وجرب تاني."
           : "تعذر إنشاء الصوت من Gemini.",
       };
     }
