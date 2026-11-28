@@ -343,6 +343,63 @@ export function OscarAiAssistant({ getToken }: { getToken: () => Promise<string 
         if (!response.ok) return { error: typeof payload.error === "string" ? payload.error : "تعذر إلغاء التذكير." };
         return { result: payload.cancelled ? "reminder_cancelled" : "not_pending" };
       }
+      if (name === "set_message_rule" || name === "list_message_rules" || name === "delete_message_rule") {
+        const token = await getToken();
+        if (!token) return { error: "انتهت جلسة الدخول." };
+        if (name === "set_message_rule") {
+          const contactName = typeof args.contact_name === "string" ? args.contact_name.trim() : "";
+          const action = args.action === "reply" ? "reply" : args.action === "ring" ? "ring" : "";
+          const replyText = typeof args.reply_text === "string" ? args.reply_text.trim() : "";
+          if (!contactName || !action || (action === "reply" && (!replyText || replyText.length > 300))) {
+            return { error: "حدد الشخص ونوع القاعدة، واكتب نص الرد إذا اخترت الرد التلقائي." };
+          }
+          const { conversations } = await listMessengerConversations({ includeArchived: true });
+          const matches = matchContacts(conversations, contactName);
+          if (!matches.length) return { error: `مش لاقى جهة اتصال باسم «${contactName}».` };
+          if (matches.length > 1) return { error: "الاسم متكرر، اختار جهة الاتصال المقصودة.", options: matches.map((item) => item.name) };
+          const contact = matches[0];
+          const repeat = args.repeat === true;
+          const actionLabel = action === "ring" ? "تنبيه عند وصول رسالة" : `رد تلقائي بالنص: ${replyText}`;
+          const approved = await requestConfirmation(
+            "تأكيد قاعدة الرسائل",
+            `الشخص: ${contact.name}\nالإجراء: ${actionLabel}\nالتكرار: ${repeat ? "متكرر حسب طلبك" : "مرة واحدة خلال 24 ساعة"}`,
+          );
+          if (!approved) return { result: "cancelled", note: "المستخدم رفض إنشاء القاعدة." };
+          const response = await fetch(apiUrl("/api/messenger/ai/tools/message-rule"), {
+            method: "POST",
+            headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+            body: JSON.stringify({
+              conversationId: contact.conversationId,
+              action,
+              replyText: action === "reply" ? replyText : null,
+              repeat,
+              confirmed: true,
+            }),
+          });
+          const payload = await response.json().catch(() => ({}));
+          if (!response.ok) return { error: typeof payload.error === "string" ? payload.error : "تعذر إنشاء القاعدة." };
+          return { result: "rule_created", contact: contact.name, action, repeat };
+        }
+        if (name === "list_message_rules") {
+          const response = await fetch(apiUrl("/api/messenger/ai/rules"), {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          const payload = await response.json().catch(() => ({}));
+          if (!response.ok) return { error: typeof payload.error === "string" ? payload.error : "تعذر تحميل القواعد." };
+          return { rules: Array.isArray(payload.rules) ? payload.rules : [] };
+        }
+        const ruleId = typeof args.rule_id === "string" ? args.rule_id.trim() : "";
+        if (!ruleId) return { error: "حدد القاعدة من القائمة أولًا." };
+        const approved = await requestConfirmation("تأكيد حذف قاعدة", "هل تريد حذف قاعدة الرسائل دي؟");
+        if (!approved) return { result: "cancelled", note: "المستخدم ألغى الحذف." };
+        const response = await fetch(apiUrl(`/api/messenger/ai/rules/${encodeURIComponent(ruleId)}`), {
+          method: "DELETE",
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) return { error: typeof payload.error === "string" ? payload.error : "تعذر حذف القاعدة." };
+        return { result: payload.deleted ? "rule_deleted" : "not_found" };
+      }
       if (name === "read_group_messages" || name === "search_group_messages" || name === "send_group_message") {
         const { groups } = await listMessengerGroups();
         const requestedGroup = typeof args.group_name === "string" ? args.group_name.trim() : "";
