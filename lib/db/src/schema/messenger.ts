@@ -266,6 +266,64 @@ export const messengerConversationSettings = pgTable(
 );
 
 
+export const messengerAiConversations = pgTable(
+  "messenger_ai_conversations",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .unique()
+      .references(() => messengerProfiles.userId, { onDelete: "cascade" }),
+    responseMode: text("response_mode").notNull().default("auto"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    check(
+      "messenger_ai_conversations_response_mode_check",
+      sql`${table.responseMode} IN ('auto', 'text', 'voice')`,
+    ),
+  ],
+);
+
+export const messengerAiMessages = pgTable(
+  "messenger_ai_messages",
+  {
+    id: text("id").primaryKey(),
+    conversationId: text("conversation_id")
+      .notNull()
+      .references(() => messengerAiConversations.id, { onDelete: "cascade" }),
+    role: text("role").notNull(),
+    content: text("content").notNull(),
+    inputType: text("input_type").notNull().default("text"),
+    responseType: text("response_type"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    check(
+      "messenger_ai_messages_role_check",
+      sql`${table.role} IN ('user', 'assistant')`,
+    ),
+    check(
+      "messenger_ai_messages_content_check",
+      sql`length(${table.content}) BETWEEN 1 AND 8000`,
+    ),
+    check(
+      "messenger_ai_messages_input_type_check",
+      sql`${table.inputType} IN ('text', 'voice')`,
+    ),
+    check(
+      "messenger_ai_messages_response_type_check",
+      sql`${table.responseType} IS NULL OR ${table.responseType} IN ('text', 'voice')`,
+    ),
+    index("messenger_ai_messages_conversation_created_idx").on(
+      table.conversationId,
+      table.createdAt,
+    ),
+  ],
+);
+
+
 export const messengerAiReminders = pgTable(
   "messenger_ai_reminders",
   {
