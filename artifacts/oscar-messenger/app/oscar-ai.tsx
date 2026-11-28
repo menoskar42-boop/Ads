@@ -57,6 +57,10 @@ export default function OscarAiChatScreen() {
   }, [request]);
 
   useEffect(() => { if (isLoaded && isSignedIn) void load(); }, [isLoaded, isSignedIn, load]);
+  useEffect(() => () => {
+    audioPlayer.pause();
+    replyAudioFile.current?.delete();
+  }, [audioPlayer]);
 
   const playAudioBytes = async (bytes: Uint8Array, mimeType: string) => {
     if (Platform.OS === "web") {
