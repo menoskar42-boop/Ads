@@ -11,6 +11,7 @@ import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { OscarAiReminderMonitor } from "../components/OscarAiReminderMonitor";
+import { OscarAiRuleAlertMonitor } from "../components/OscarAiRuleAlertMonitor";
 import { setAuthTokenGetter } from "../lib/api";
 import { cleanupExpiredTemporaryDrafts } from "../lib/temporary-drafts";
 import {
@@ -93,6 +94,7 @@ function AppRoutes() {
       <AuthTokenBridge />
       {isSignedIn && <MessengerRealtimeBridge />}
       {Platform.OS === "web" && isSignedIn && <OscarAiReminderMonitor getToken={getToken} />}
+      {Platform.OS === "web" && isSignedIn && <OscarAiRuleAlertMonitor />}
       <Stack
         screenOptions={{
           headerShown: false,
