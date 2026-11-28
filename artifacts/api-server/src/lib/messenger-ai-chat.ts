@@ -77,6 +77,58 @@ function unavailable() {
   };
 }
 
+export async function getOscarAiChatHistory(
+  pool: ChatPool,
+  userId: string,
+): Promise<
+  | { ok: true; conversationId: string; responseMode: ResponseMode; contents: Array<{ role: "user" | "model"; parts: Array<{ text: string }> }> }
+  | { ok: false; status: number; error: string }
+> {
+  if (!(await hasOscarAiChatSchema(pool))) return unavailable();
+  const conversation = await ensureConversation(pool, userId);
+  const result = await pool.query<ChatMessageRow>(
+    `SELECT id, conversation_id, role, content, input_type, response_type, created_at
+     FROM messenger_ai_messages
+     WHERE conversation_id = $1
+     ORDER BY created_at DESC, id DESC
+     LIMIT 24`,
+    [conversation.id],
+  );
+  const contents = result.rows.reverse().map((row) => ({
+    role: row.role === "assistant" ? "model" as const : "user" as const,
+    parts: [{ text: row.content }],
+  }));
+  return { ok: true, conversationId: conversation.id, responseMode: conversation.response_mode, contents };
+}
+
+export async function saveOscarAiAssistantMessage(
+  pool: ChatPool,
+  userId: string,
+  conversationId: string,
+  contentValue: string,
+  responseType: ResponseType,
+): Promise<{ ok: true; message: ReturnType<typeof publicMessage> } | { ok: false; status: number; error: string }> {
+  const content = contentValue.trim();
+  if (!content || content.length > 8_000) {
+    return { ok: false, status: 502, error: "Oscar AI رجع رد غير صالح." };
+  }
+  const result = await pool.query<ChatMessageRow>(
+    `INSERT INTO messenger_ai_messages
+       (id, conversation_id, role, content, input_type, response_type)
+     SELECT $1, c.id, 'assistant', $4, 'text', $5
+     FROM messenger_ai_conversations c
+     WHERE c.id = $2 AND c.user_id = $3
+     RETURNING id, conversation_id, role, content, input_type, response_type, created_at`,
+    [randomUUID(), conversationId, userId, content, responseType],
+  );
+  if (!result.rows[0]) return { ok: false, status: 404, error: "محادثة Oscar AI غير موجودة." };
+  await pool.query(
+    "UPDATE messenger_ai_conversations SET updated_at = now() WHERE id = $1 AND user_id = $2",
+    [conversationId, userId],
+  );
+  return { ok: true, message: publicMessage(result.rows[0]) };
+}
+
 export async function getOscarAiChat(
   pool: ChatPool,
   userId: string,
