@@ -35,6 +35,7 @@ const MIME_TYPES = {
   '.ttf': 'font/ttf',
   '.otf': 'font/otf',
   '.map': 'application/json',
+  '.litertlm': 'application/octet-stream',
 };
 
 function getAppName() {
@@ -125,7 +126,7 @@ function serveStaticFile(urlPath, res) {
   res.end(content);
 }
 
-function serveWebFile(urlPath, res, method) {
+function serveWebFile(urlPath, res, method, req) {
   let decodedPath;
   try {
     decodedPath = decodeURIComponent(urlPath);
@@ -135,7 +136,7 @@ function serveWebFile(urlPath, res, method) {
     return;
   }
 
-  const relativePath = decodedPath.replace(/^\/+/, '');
+  const relativePath = decodedPath.replace(/^\\/+/, '');
   const requestedPath = path.resolve(WEB_ROOT, relativePath);
   if (
     requestedPath !== WEB_ROOT &&
@@ -166,24 +167,70 @@ function serveWebFile(urlPath, res, method) {
 
   const ext = path.extname(filePath).toLowerCase();
   const contentType = MIME_TYPES[ext] || 'application/octet-stream';
+  const fileSize = fs.statSync(filePath).size;
   const isHashedAsset =
     ext !== '.html' &&
-    /(?:^|[-.])[a-zA-Z0-9_-]{8,}(?:\.|$)/.test(path.basename(filePath));
+    /(?:^|[-.])[a-zA-Z0-9_-]{8,}(?:\\.|$)/.test(path.basename(filePath));
   const cacheControl = ext === '.html'
     ? 'no-cache'
     : isHashedAsset
       ? 'public, max-age=31536000, immutable'
       : 'no-cache';
 
-  res.writeHead(200, {
+  const headers = {
     'content-type': contentType,
     'cache-control': cacheControl,
-  });
+    'accept-ranges': 'bytes',
+  };
+
   if (method === 'HEAD') {
+    res.writeHead(200, { ...headers, 'content-length': fileSize });
     res.end();
     return;
   }
-  res.end(fs.readFileSync(filePath));
+
+  const rangeHeader = req?.headers?.range;
+  if (rangeHeader) {
+    const match = /^bytes=(\\d*)-(\\d*)$/.exec(rangeHeader.trim());
+    if (!match || (!match[1] && !match[2])) {
+      res.writeHead(416, { 'content-range': `bytes */${fileSize}` });
+      res.end();
+      return;
+    }
+
+    let start = match[1] ? Number(match[1]) : null;
+    let end = match[2] ? Number(match[2]) : null;
+    if (start === null) {
+      const suffixLength = end;
+      start = Math.max(fileSize - suffixLength, 0);
+      end = fileSize - 1;
+    } else {
+      end = end === null ? fileSize - 1 : Math.min(end, fileSize - 1);
+    }
+
+    if (
+      !Number.isSafeInteger(start) ||
+      !Number.isSafeInteger(end) ||
+      start < 0 ||
+      start >= fileSize ||
+      end < start
+    ) {
+      res.writeHead(416, { 'content-range': `bytes */${fileSize}` });
+      res.end();
+      return;
+    }
+
+    headers['content-length'] = end - start + 1;
+    headers['content-range'] = `bytes ${start}-${end}/${fileSize}`;
+    res.writeHead(206, headers);
+    fs.createReadStream(filePath, { start, end }).pipe(res);
+    return;
+  }
+
+  headers['content-length'] = fileSize;
+  res.writeHead(200, headers);
+  // Stream large model files instead of reading multiple gigabytes into server RAM.
+  fs.createReadStream(filePath).pipe(res);
 }
 
 const landingPageTemplate = fs.readFileSync(TEMPLATE_PATH, 'utf-8');
@@ -218,7 +265,7 @@ const server = http.createServer((req, res) => {
   }
 
   if (isBasePathRequest && (req.method === 'GET' || req.method === 'HEAD')) {
-    return serveWebFile(pathname, res, req.method);
+    return serveWebFile(pathname, res, req.method, req);
   }
 
   serveStaticFile(pathname, res);
