@@ -313,15 +313,19 @@ export default function InboxScreen() {
                     <Pressable
                       key={`${result.conversationId}:${result.id}`}
                       accessibilityRole="button"
-                      onPress={() =>
+                      onPress={() => {
+                        if (result.conversationId === "oscar-ai") {
+                          router.push("/oscar-ai");
+                          return;
+                        }
                         router.push({
                           pathname: "/chat/[conversationId]",
                           params: {
                             conversationId: result.conversationId,
                             peerName: result.peerName,
                           },
-                        })
-                      }
+                        });
+                      }}
                       style={styles.searchResult}
                     >
                       <Text numberOfLines={1} style={styles.searchResultName}>
