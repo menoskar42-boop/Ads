@@ -164,7 +164,7 @@ async function speakWithGemini(
     if (!response.ok) return "unavailable";
     const audioData = await response.arrayBuffer();
     if (generation !== playbackGeneration) return "spoken";
-    if (!audioData.byteLength || context.state === "closed") return "unavailable";
+    if (!audioData.byteLength || (context.state as AudioContextState) === "closed") return "unavailable";
     if (context.state !== "running") await context.resume();
     const buffer = await context.decodeAudioData(audioData);
     if (generation !== playbackGeneration) return "spoken";
