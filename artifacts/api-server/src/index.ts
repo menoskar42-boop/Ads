@@ -1,6 +1,7 @@
 import app from "./app";
 import { logger } from "./lib/logger";
 import { startScheduledMessageWorker } from "./lib/scheduled-message-worker";
+import { startAiReminderWorker } from "./lib/messenger-ai-reminders";
 
 const rawPort = process.env["PORT"];
 
@@ -25,5 +26,8 @@ app.listen(port, (err) => {
   logger.info({ port }, "Server listening");
   void startScheduledMessageWorker().catch((error) => {
     logger.error({ err: error }, "Could not start scheduled message worker");
+  });
+  void startAiReminderWorker().catch((error) => {
+    logger.error({ err: error }, "Could not start Oscar AI reminder worker");
   });
 });
