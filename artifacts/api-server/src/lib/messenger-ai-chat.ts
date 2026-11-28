@@ -158,6 +158,33 @@ export async function getOscarAiChat(
   };
 }
 
+export async function searchOscarAiChatMessages(
+  pool: ChatPool,
+  userId: string,
+  queryValue: string,
+): Promise<
+  | { ok: true; results: ReturnType<typeof publicMessage>[] }
+  | { ok: false; status: number; error: string }
+> {
+  if (!(await hasOscarAiChatSchema(pool))) return unavailable();
+  const query = queryValue.trim().slice(0, 80);
+  if (query.length < 2) {
+    return { ok: false, status: 400, error: "اكتب حرفين على الأقل للبحث." };
+  }
+  const escaped = query.replace(/[\\%_]/g, "\\export async function updateOscarAiChatResponseMode(
+");
+  const result = await pool.query<ChatMessageRow>(
+    `SELECT m.id, m.conversation_id, m.role, m.content, m.input_type, m.response_type, m.created_at
+     FROM messenger_ai_messages m
+     JOIN messenger_ai_conversations c ON c.id = m.conversation_id
+     WHERE c.user_id = $1 AND m.content ILIKE $2 ESCAPE '\\\\'
+     ORDER BY m.created_at DESC, m.id DESC
+     LIMIT 100`,
+    [userId, `%${escaped}%`],
+  );
+  return { ok: true, results: result.rows.map(publicMessage) };
+}
+
 export async function updateOscarAiChatResponseMode(
   pool: ChatPool,
   userId: string,
