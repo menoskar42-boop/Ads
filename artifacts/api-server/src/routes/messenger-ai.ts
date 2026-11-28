@@ -12,6 +12,7 @@ import {
   getOscarAiChat,
   getOscarAiChatHistory,
   saveOscarAiAssistantMessage,
+  searchOscarAiChatMessages,
   updateOscarAiChatResponseMode,
 } from "../lib/messenger-ai-chat.ts";
 import {
@@ -201,6 +202,25 @@ export function createMessengerAiRouter(dependencies: Dependencies = {}) {
       return;
     }
     res.json({ conversation: result.conversation, messages: result.messages });
+  });
+
+  router.get("/messenger/ai/chat/search", requireAuth, async (req, res) => {
+    const pool = await reminderPool();
+    if (!pool) {
+      res.status(503).json({ error: "تخزين Messenger غير متاح." });
+      return;
+    }
+    const query = typeof req.query.query === "string" ? req.query.query.trim() : "";
+    if (query.length < 2) {
+      res.status(400).json({ error: "اكتب حرفين على الأقل للبحث." });
+      return;
+    }
+    const result = await searchOscarAiChatMessages(pool, String(res.locals.userId), query);
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    res.json({ results: result.results });
   });
 
   router.patch("/messenger/ai/chat/preferences", requireAuth, async (req, res) => {
