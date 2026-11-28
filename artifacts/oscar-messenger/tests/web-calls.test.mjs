@@ -1,4 +1,5 @@
-import { buildOscarCallGreeting } from "../lib/oscar-call-greeting.ts";
+import greetingModule from "../lib/oscar-call-greeting.ts";
+const buildOscarCallGreeting = greetingModule.buildOscarCallGreeting ?? greetingModule.default?.buildOscarCallGreeting;
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
