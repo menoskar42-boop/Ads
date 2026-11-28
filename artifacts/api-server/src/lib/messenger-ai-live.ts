@@ -40,6 +40,43 @@ export function buildGeminiLiveSetup(options: GeminiLiveOptions = {}) {
     options.search ?? process.env.GEMINI_LIVE_SEARCH !== "off";
   const messageTools = [
     {
+      name: "search_messages",
+      description: "يبحث في الرسائل الحديثة داخل محادثات المستخدم فقط، ويمكن تقييده باسم جهة اتصال.",
+      parameters: {
+        type: "OBJECT",
+        properties: {
+          query: { type: "STRING", description: "الكلمات أو المعلومة المطلوب البحث عنها" },
+          contact_name: { type: "STRING", description: "اسم جهة الاتصال اختياريًا" },
+        },
+        required: ["query"],
+      },
+    },
+    {
+      name: "read_recent_messages",
+      description: "يعرض آخر الرسائل في محادثة جهة اتصال يحددها المستخدم.",
+      parameters: {
+        type: "OBJECT",
+        properties: {
+          contact_name: { type: "STRING", description: "اسم جهة الاتصال" },
+          limit: { type: "INTEGER", description: "عدد الرسائل من 1 إلى 10" },
+        },
+        required: ["contact_name"],
+      },
+    },
+    {
+      name: "reply_to_message",
+      description: "يرد على رسالة محددة داخل محادثة بعد عرض الرسالة والرد وطلب موافقة المستخدم.",
+      parameters: {
+        type: "OBJECT",
+        properties: {
+          contact_name: { type: "STRING", description: "اسم جهة الاتصال" },
+          message_id: { type: "STRING", description: "معرّف الرسالة التي سيتم الرد عليها من نتائج البحث" },
+          text: { type: "STRING", description: "نص الرد" },
+        },
+        required: ["contact_name", "message_id", "text"],
+      },
+    },
+    {
       name: "send_message",
       description: "يبعت رسالة نصية لجهة اتصال فى Oscar Messenger بعد موافقة المستخدم.",
       parameters: {
@@ -75,6 +112,7 @@ export function buildGeminiLiveSetup(options: GeminiLiveOptions = {}) {
     },
   ];
   const messageRule =
+    " تقدر تبحث عن الرسائل الحديثة بأداة search_messages، أو تقرأ آخر رسائل شخص بأداة read_recent_messages. البحث متاح فقط داخل محادثات المستخدم التي يملك صلاحية الوصول إليها، ويشمل آخر 50 رسالة من أحدث 20 محادثة كحد أقصى؛ وضّح هذا النطاق ولا تدّعِ البحث في الأرشيف الكامل. استخدم reply_to_message للرد على رسالة محددة من نتائج البحث، ولا تستخدمه قبل التأكد من أن الرسالة موجودة وغير محذوفة. اعرض نص الرسالة الأصلية والرد المقترح واطلب موافقة صريحة قبل الإرسال. " +
     " لما المستخدم يطلب يرسل رسالة، اختار الأداة حسب طلبه: send_message لو عايز رسالة مكتوبة، أو record_voice_message لو عايز يسجل بصوته. ولما يطلب مكالمة صوتية داخل Oscar Messenger استخدم start_messenger_call. التطبيق هيطلب موافقته الصريحة قبل الإرسال أو بدء التسجيل أو المكالمة. مكالمات الأداة صوتية داخل Messenger وليست اتصالًا هاتفيًا برقم خارجي.";
   const scheduleTool = {
     name: "schedule_message",
