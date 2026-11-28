@@ -19,6 +19,7 @@ import { KeyboardAwareScrollViewCompat } from "../components/KeyboardAwareScroll
 import { PhoneNumberForm } from "../components/PhoneNumberForm";
 import { OscarAiManagementSettings } from "../components/OscarAiManagementSettings";
 import { OscarAiChatSettings } from "../components/OscarAiChatSettings";
+import { OscarGemmaLocalSettings } from "../components/OscarGemmaLocalSettings";
 import { ProfileAvatarSettings } from "../components/ProfileAvatarSettings";
 import { Notice, PrimaryButton, Screen } from "../components/Screen";
 import {
@@ -86,6 +87,7 @@ export default function SettingsScreen() {
       </View>
       {current && <ProfileAvatarSettings profile={current} />}
       <OscarAiChatSettings />
+      {Platform.OS === "web" && <OscarGemmaLocalSettings />}
       {current?.username && <InviteActions username={current.username} />}
       <View style={styles.shortcutsSection}>
         <Text style={styles.sectionTitle}>اختصارات التطبيق</Text>
