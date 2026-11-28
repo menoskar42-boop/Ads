@@ -60,3 +60,4 @@ jobs:
           artifacts/api-server/tests/messenger-ai-turn.test.mjs
           artifacts/oscar-messenger/tests/web-calls.test.mjs
           artifacts/oscar-messenger/tests/oscar-call-vad.test.mjs
+          artifacts/oscar-messenger/tests/oscar-gemma-local.test.mjs
