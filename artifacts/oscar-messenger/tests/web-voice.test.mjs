@@ -32,6 +32,10 @@ const bubble = readFileSync(
   path.join(repoRoot, "artifacts/oscar-messenger/components/MessageBubble.tsx"),
   "utf8",
 );
+const oscarAi = readFileSync(
+  path.join(repoRoot, "artifacts/oscar-messenger/app/oscar-ai.tsx"),
+  "utf8",
+);
 
 test("web recording selects only supported webm or mp4 formats", () => {
   assert.equal(
@@ -70,6 +74,13 @@ test("web recorder requests the microphone on tap and handles denial, cancel, li
   assert.match(modal, /تعذر إرسال التسجيل/);
   assert.match(modal, /navigator\.permissions\?\.query/);
   assert.match(modal, /name: "microphone"/);
+});
+
+test("Oscar AI web voice uploads use native fetch for the framed binary request body", () => {
+  assert.match(oscarAi, /const uploadFetch = Platform\.OS === "web" \? fetch : expoFetch/);
+  assert.match(oscarAi, /await uploadFetch\(apiUrl\("\/api\/messenger\/ai\/chat\/voice"\)/);
+  assert.match(oscarAi, /"Content-Type": "application\/octet-stream"/);
+  assert.match(oscarAi, /body: framed/);
 });
 
 test("microphone permission errors choose useful Arabic instructions", () => {
