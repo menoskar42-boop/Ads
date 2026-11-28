@@ -7,9 +7,9 @@ import {
 } from "./messenger-web-push.ts";
 
 type ReminderPool = {
-  query: (sql: string, values?: unknown[]) => Promise<{ rows: any[] }>;
+  query: <T = any>(sql: string, values?: unknown[]) => Promise<{ rows: T[] }>;
   connect: () => Promise<{
-    query: (sql: string, values?: unknown[]) => Promise<{ rows: any[] }>;
+    query: <T = any>(sql: string, values?: unknown[]) => Promise<{ rows: T[] }>;
     release: () => void;
   }>;
 };
