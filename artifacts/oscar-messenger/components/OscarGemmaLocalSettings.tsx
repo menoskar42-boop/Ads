@@ -10,7 +10,7 @@ import {
 } from "react-native";
 import { colors } from "../lib/theme";
 
-const MODEL_URI = "hf://litert-community/gemma-4-E2B-it-litert-lm";
+const MODEL_URI = "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it-web.litertlm";
 const RUNTIME_URL = "https://cdn.jsdelivr.net/npm/@litert-lm/core/+esm";
 
 type GemmaChunk = { content?: Array<{ type?: string; text?: string }> };
@@ -147,7 +147,18 @@ export function OscarGemmaLocalSettings() {
       <Text style={styles.heading}>Gemma محليًا على الجهاز، تجربة أولية</Text>
       <Text style={styles.description}>
         النموذج يعمل على جهازك من خلال WebGPU، ولا نرسل أسئلتك إلى خادم Oscar أو Gemini في هذه التجربة.
-        تنزيل النموذج يتم عند الضغط على زر التشغيل وقد يستهلك مساحة وبيانات. إصدار الويب الحالي يدعم المحادثة النصية فقط.
+        عند التشغيل يتم تنزيل ملف النموذج مباشرة من Hugging Face إلى مساحة التخزين التي يديرها المتصفح على جهازك، وليس إلى قواعد بيانات Oscar. حجم ملف الويب حوالي 2.01 جيجابايت، ويحتاج مساحة وبيانات كافية. إصدار الويب الحالي يدعم المحادثة النصية فقط.
+      </Text>
+      <Text style={styles.description}>
+        <Text
+          accessibilityRole="link"
+          onPress={() => {
+            if (typeof window !== "undefined") window.open(MODEL_URI, "_blank", "noopener,noreferrer");
+          }}
+          style={styles.modelLink}
+        >
+          رابط تحميل ملف Gemma المباشر من Hugging Face (حوالي 2.01 جيجابايت)
+        </Text>
       </Text>
       {supported === null ? (
         <Text style={styles.status}>جارٍ فحص دعم WebGPU…</Text>
@@ -208,6 +219,7 @@ const styles = StyleSheet.create({
   heading: { color: colors.text, fontSize: 16, fontWeight: "800", textAlign: "right" },
   description: { color: colors.muted, fontSize: 12, lineHeight: 20, textAlign: "right" },
   status: { color: colors.muted, fontSize: 12, textAlign: "right" },
+  modelLink: { color: colors.blue, textDecorationLine: "underline", fontWeight: "700" },
   ready: { color: "#059669", fontSize: 12, fontWeight: "700", textAlign: "right" },
   input: {
     minHeight: 72,
