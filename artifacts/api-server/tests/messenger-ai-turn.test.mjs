@@ -89,6 +89,13 @@ test("a tool call comes back with its thought signature; follow-up has no transc
   assert.doesNotMatch(follow.calls[0].body.systemInstruction.parts[0].text, /<transcript>/);
 });
 
+test("persistent chat turn mode excludes Messenger action tools but keeps optional Google Search", () => {
+  const request = buildTurnRequest([], {}, true, false, false);
+  assert.deepEqual(request.tools, [{ googleSearch: {} }]);
+  const noSearch = buildTurnRequest([], {}, false, false, false);
+  assert.deepEqual(noSearch.tools, []);
+});
+
 test("history never accepts audio or files, and size is bounded", () => {
   assert.equal(cleanContents([{ role: "user", parts: [{ inline_data: { mime_type: "audio/webm", data: "x" } }] }]), null);
   assert.equal(cleanContents([{ role: "system", parts: [{ text: "x" }] }]), null);
