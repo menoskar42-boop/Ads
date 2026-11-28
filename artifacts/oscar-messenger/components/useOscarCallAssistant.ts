@@ -162,6 +162,42 @@ export function useOscarCallAssistant({ getToken, userName }: Options) {
     if (enabledRef.current) setStatus("listening");
   }, [prepare, speak, userName]);
 
+  // Keep the browser screen awake for the duration of an Oscar AI assisted in-app call.
+  useEffect(() => {
+    if (!enabled || typeof navigator === "undefined") return;
+    const wakeLockApi = (navigator as Navigator & {
+      wakeLock?: { request: (type: "screen") => Promise<{ release: () => Promise<void> }> };
+    }).wakeLock;
+    if (!wakeLockApi) return;
+    let stopped = false;
+    let lock: { release: () => Promise<void> } | null = null;
+    const requestLock = async () => {
+      if (stopped || document.visibilityState !== "visible") return;
+      try {
+        const acquired = await wakeLockApi.request("screen");
+        if (stopped) await acquired.release().catch(() => undefined);
+        else lock = acquired;
+      } catch {
+        // The browser may deny the lock; the call continues normally.
+      }
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible" && !lock) void requestLock();
+      if (document.visibilityState !== "visible" && lock) {
+        const current = lock;
+        lock = null;
+        void current.release().catch(() => undefined);
+      }
+    };
+    void requestLock();
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      stopped = true;
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      if (lock) void lock.release().catch(() => undefined);
+    };
+  }, [enabled]);
+
   useEffect(() => {
     if (!enabled || !remoteTrack || !contextRef.current) return;
     const context = contextRef.current;
