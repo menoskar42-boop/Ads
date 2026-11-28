@@ -89,6 +89,7 @@ import {
 } from "../lib/messenger-presence.ts";
 import { logger } from "../lib/logger.ts";
 import { publishConversationUpdate } from "../lib/messenger-events.ts";
+import { processIncomingAiMessageRules } from "../lib/messenger-ai-rules.ts";
 
 type DbPool = Awaited<ReturnType<typeof loadPool>>;
 
@@ -2096,6 +2097,7 @@ router.post(
           body,
           messageId: String(inserted.rows[0].id),
         });
+        void processIncomingAiMessageRules(pool, conversationId, userId, body);
       }
       res.status(inserted.rows[0] ? 201 : 200).json({ message: publicMessage(row) });
     } catch (error) {
