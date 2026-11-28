@@ -157,8 +157,16 @@ export async function processIncomingAiMessageRules(
         if (await hasMessengerBlocksSchema(pool) &&
             await isMessengerUserBlocked(pool, senderId, rule.user_id)) continue;
 
-        if (rule.action === "reply" && rule.last_fired_at &&
-            Date.now() - new Date(rule.last_fired_at).getTime() < 10 * 60_000) continue;
+        const claimed = await pool.query(
+          `UPDATE messenger_ai_message_rules
+           SET last_fired_at = now()
+           WHERE id = $1
+             AND (action <> 'reply' OR last_fired_at IS NULL
+                  OR last_fired_at < now() - interval '10 minutes')
+           RETURNING id`,
+          [rule.id],
+        );
+        if (!claimed.rows.length) continue;
 
         if (rule.action === "reply" && rule.reply_text) {
           const clientMessageId = `ai-rule-${rule.id}-${randomUUID()}`;
