@@ -10,7 +10,8 @@ import {
 } from "react-native";
 import { colors } from "../lib/theme";
 
-const MODEL_URI = "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it-web.litertlm";
+const MODEL_URI = "https://oscar-gemma-model-proxy.menoskar42.workers.dev/gemma-4-E2B-it-web.litertlm";
+const MODEL_RELEASE_URL = "https://github.com/menoskar42-boop/Ads/releases/tag/gemma-4-e2b-web-v1";
 const RUNTIME_URL = "https://cdn.jsdelivr.net/npm/@litert-lm/core/+esm";
 
 type GemmaChunk = { content?: Array<{ type?: string; text?: string }> };
@@ -149,17 +150,17 @@ export function OscarGemmaLocalSettings() {
       <Text style={styles.heading}>Gemma محليًا على الجهاز، تجربة أولية</Text>
       <Text style={styles.description}>
         النموذج يعمل على جهازك من خلال WebGPU، ولا نرسل أسئلتك إلى خادم Oscar أو Gemini في هذه التجربة.
-        يتم تنزيل ملف النموذج مباشرة من مستودع LiteRT Community على Hugging Face إلى جهازك، دون تخزينه على خوادم Oscar أو قواعد بياناته. حجم ملف الويب حوالي 2.01 جيجابايت، ويحتاج مساحة وبيانات كافية. إصدار الويب الحالي يدعم المحادثة النصية فقط.
+        يتم بث أوزان النموذج عبر الإنترنت من GitHub Releases إلى ذاكرة التشغيل على جهازك، ويجري الاستدلال محليًا باستخدام WebGPU، ولا يعمل النموذج على سيرفر Oscar. أول تشغيل يستهلك حوالي 2.01 جيجابايت من باقة الإنترنت. لا نضمن الاحتفاظ بنسخة دائمة على الجهاز، وقد يعاد نقل البيانات في جلسة لاحقة. إصدار الويب الحالي يدعم المحادثة النصية فقط.
       </Text>
       <Text style={styles.description}>
         <Text
           accessibilityRole="link"
           onPress={() => {
-            if (typeof window !== "undefined") window.open(MODEL_URI, "_blank", "noopener,noreferrer");
+            if (typeof window !== "undefined") window.open(MODEL_RELEASE_URL, "_blank", "noopener,noreferrer");
           }}
           style={styles.modelLink}
         >
-          رابط تحميل Gemma المباشر من Hugging Face (حوالي 2.01 جيجابايت)
+          عرض نسخة Gemma على GitHub Releases (حوالي 2.01 جيجابايت)
         </Text>
       </Text>
       {supported === null ? (
@@ -198,7 +199,7 @@ export function OscarGemmaLocalSettings() {
         >
           {loading
             ? <ActivityIndicator color="#FFFFFF" />
-            : <Text style={styles.buttonText}>تنزيل وتشغيل Gemma على هذا الجهاز</Text>}
+            : <Text style={styles.buttonText}>تحميل أوزان Gemma وتشغيلها على هذا الجهاز</Text>}
         </Pressable>
       )}
       {!!error && <Text style={styles.error}>{error}</Text>}
