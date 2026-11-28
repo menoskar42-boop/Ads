@@ -264,7 +264,7 @@ export function createMessengerAiRouter(dependencies: Dependencies = {}) {
       res.status(history.status).json({ error: history.error });
       return;
     }
-    const generated = await respondTurn(apiKey(), history.contents, {}, fetcher);
+    const generated = await respondTurn(apiKey(), history.contents, {}, fetcher, false);
     if (!generated.ok) {
       res.status(generated.status).json({ error: generated.error });
       return;
@@ -337,7 +337,7 @@ export function createMessengerAiRouter(dependencies: Dependencies = {}) {
       return;
     }
     const generated = await listenAndRespond(
-      apiKey(), upload.audio, mimeType, history.contents, parseGeminiLiveOptions(upload.context), fetcher,
+      apiKey(), upload.audio, mimeType, history.contents, parseGeminiLiveOptions(upload.context), fetcher, false,
     );
     if (!generated.ok) {
       res.status(generated.status).json({ error: generated.error });
