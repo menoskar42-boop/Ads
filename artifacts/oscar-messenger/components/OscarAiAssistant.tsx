@@ -403,16 +403,22 @@ export function OscarAiAssistant({ getToken }: { getToken: () => Promise<string 
       if (name === "read_group_messages" || name === "search_group_messages" || name === "send_group_message") {
         const { groups } = await listMessengerGroups();
         const requestedGroup = typeof args.group_name === "string" ? args.group_name.trim() : "";
-        if (!requestedGroup) return { error: "قولّي اسم المجموعة." };
-        const normalized = requestedGroup.toLocaleLowerCase("ar").trim();
-        const matches = groups.filter((group) => {
-          const groupName = group.name.toLocaleLowerCase("ar").trim();
-          return groupName === normalized || groupName.includes(normalized) || normalized.includes(groupName);
-        });
-        if (!matches.length) return { error: `مش لاقى مجموعة باسم «${requestedGroup}» ضمن مجموعاتك.` };
-        if (matches.length > 1) return { error: "فيه أكتر من مجموعة بالاسم ده، وضّح أنهي واحدة.", options: matches.map((group) => group.name) };
-        const group = matches[0];
+        let targets = groups.slice(0, 10);
+        if (requestedGroup) {
+          const normalized = requestedGroup.toLocaleLowerCase("ar").trim();
+          const matches = groups.filter((group) => {
+            const groupName = group.name.toLocaleLowerCase("ar").trim();
+            return groupName === normalized || groupName.includes(normalized) || normalized.includes(groupName);
+          });
+          if (!matches.length) return { error: `مش لاقى مجموعة باسم «${requestedGroup}» ضمن مجموعاتك.` };
+          if (matches.length > 1) return { error: "فيه أكتر من مجموعة بالاسم ده، وضّح أنهي واحدة.", options: matches.map((group) => group.name) };
+          targets = matches;
+        }
+        if ((name === "read_group_messages" || name === "send_group_message") && !requestedGroup) {
+          return { error: "قولّي اسم المجموعة." };
+        }
         if (name === "send_group_message") {
+          const group = targets[0];
           const text = typeof args.text === "string" ? args.text.trim() : "";
           if (!text) return { error: "نص الرسالة فاضي." };
           const approved = await requestConfirmation(
@@ -430,29 +436,43 @@ export function OscarAiAssistant({ getToken }: { getToken: () => Promise<string 
           ]);
           return { result: "sent", to_group: group.name };
         }
-        const page = await listMessengerGroupMessages(group.id, { limit: 50 });
-        const visible = page.messages.filter((message) => typeof message.body === "string" && message.body.trim());
+        const query = typeof args.query === "string" ? args.query.trim().toLocaleLowerCase("ar") : "";
+        if (name === "search_group_messages" && query.length < 2) return { error: "اكتب كلمة أو عبارة للبحث عنها." };
+        const batches = await Promise.all(targets.map(async (group) => {
+          try {
+            const page = await listMessengerGroupMessages(group.id, { limit: requestedGroup ? 50 : 30 });
+            return page.messages
+              .filter((message) => typeof message.body === "string" && message.body.trim())
+              .map((message) => ({ group: group.name, message }));
+          } catch {
+            return [];
+          }
+        }));
+        const messages = batches.flat().sort((a, b) =>
+          Date.parse(String(b.message.createdAt)) - Date.parse(String(a.message.createdAt)),
+        );
         if (name === "read_group_messages") {
           const limit = Math.max(1, Math.min(10, Number(args.limit) || 8));
+          const selected = messages.slice(0, limit);
           return {
-            group: group.name,
-            scope: "أحدث 50 رسالة متاحة في المجموعة",
-            messages: visible.slice(0, limit).map((message) => ({
+            group: targets[0].name,
+            scope: "أحدث الرسائل المتاحة في المجموعة",
+            messages: selected.map(({ message }) => ({
               sender: message.senderName,
               text: message.body.slice(0, 700),
               created_at: (message.createdAt instanceof Date ? message.createdAt : new Date(String(message.createdAt))).toLocaleString("ar-EG", { timeZone: "Africa/Cairo" }),
             })),
           };
         }
-        const query = typeof args.query === "string" ? args.query.trim().toLocaleLowerCase("ar") : "";
-        if (query.length < 2) return { error: "اكتب كلمة أو عبارة للبحث عنها." };
-        const terms = query.split(/\s+/).filter(Boolean);
-        const found = visible.filter((message) => terms.every((term) => message.body.toLocaleLowerCase("ar").includes(term))).slice(0, 8);
+        const terms = query.split(/\\s+/).filter(Boolean);
+        const found = messages.filter(({ message }) =>
+          terms.every((term) => message.body.toLocaleLowerCase("ar").includes(term)),
+        ).slice(0, 10);
         return {
-          group: group.name,
-          scope: "آخر 50 رسالة متاحة فقط",
+          scope: requestedGroup ? "آخر 50 رسالة في المجموعة المختارة" : "آخر 30 رسالة من أحدث 10 مجموعات فقط",
           totalMatchesReturned: found.length,
-          messages: found.map((message) => ({
+          messages: found.map(({ group, message }) => ({
+            group,
             sender: message.senderName,
             text: message.body.slice(0, 700),
             created_at: (message.createdAt instanceof Date ? message.createdAt : new Date(String(message.createdAt))).toLocaleString("ar-EG", { timeZone: "Africa/Cairo" }),
