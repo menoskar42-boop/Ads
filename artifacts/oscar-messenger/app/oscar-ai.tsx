@@ -1,6 +1,7 @@
 import { useAuth } from "@clerk/expo";
+import * as Crypto from "expo-crypto";
 import { fetch as expoFetch } from "expo/fetch";
-import { File } from "expo-file-system";
+import { File, Paths } from "expo-file-system";
 import { useAudioPlayer } from "expo-audio";
 import { VoiceMessageModal } from "../components/VoiceMessageModal";
 import { WebVoiceMessageModal } from "../components/WebVoiceMessageModal";
@@ -28,6 +29,7 @@ export default function OscarAiChatScreen() {
   const [voiceOverride, setVoiceOverride] = useState<"auto" | "text" | "voice">("auto");
   const audioPlayer = useAudioPlayer(null);
   const list = useRef<FlatList<ChatMessage>>(null);
+  const replyAudioFile = useRef<File | null>(null);
 
   const request = useCallback(async (method: "GET" | "POST", body?: unknown) => {
     const token = await getToken();
@@ -56,8 +58,18 @@ export default function OscarAiChatScreen() {
   useEffect(() => { if (isLoaded && isSignedIn) void load(); }, [isLoaded, isSignedIn, load]);
 
   const playReplyAudio = async (base64: string, mimeType: string) => {
-    const uri = `data:${mimeType};base64,${base64}`;
-    audioPlayer.replace({ uri });
+    if (Platform.OS === "web") {
+      const uri = `data:${mimeType};base64,${base64}`;
+      const audio = new Audio(uri);
+      await audio.play();
+      return;
+    }
+    const bytes = Uint8Array.from(atob(base64), (character) => character.charCodeAt(0));
+    replyAudioFile.current?.delete();
+    const file = new File(Paths.cache, `oscar-ai-reply-${Crypto.randomUUID()}.wav`);
+    await file.write(bytes);
+    replyAudioFile.current = file;
+    audioPlayer.replace({ uri: file.uri });
     audioPlayer.play();
   };
 
