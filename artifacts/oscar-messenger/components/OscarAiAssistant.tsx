@@ -13,7 +13,10 @@ import {
 import {
   createMessengerScheduledMessage,
   listMessengerConversations,
+  listMessengerGroupMessages,
+  listMessengerGroups,
   listMessengerMessages,
+  sendMessengerGroupMessage,
   sendMessengerMessage,
 } from "@workspace/api-client-react";
 import { apiUrl, queryKeys } from "../lib/api";
@@ -290,6 +293,65 @@ export function OscarAiAssistant({ getToken }: { getToken: () => Promise<string 
 
   const runMessageTool = useCallback(async (name: unknown, args: Record<string, unknown>) => {
     try {
+      if (name === "read_group_messages" || name === "search_group_messages" || name === "send_group_message") {
+        const { groups } = await listMessengerGroups();
+        const requestedGroup = typeof args.group_name === "string" ? args.group_name.trim() : "";
+        if (!requestedGroup) return { error: "قولّي اسم المجموعة." };
+        const normalized = requestedGroup.toLocaleLowerCase("ar").trim();
+        const matches = groups.filter((group) => {
+          const groupName = group.name.toLocaleLowerCase("ar").trim();
+          return groupName === normalized || groupName.includes(normalized) || normalized.includes(groupName);
+        });
+        if (!matches.length) return { error: `مش لاقى مجموعة باسم «${requestedGroup}» ضمن مجموعاتك.` };
+        if (matches.length > 1) return { error: "فيه أكتر من مجموعة بالاسم ده، وضّح أنهي واحدة.", options: matches.map((group) => group.name) };
+        const group = matches[0];
+        if (name === "send_group_message") {
+          const text = typeof args.text === "string" ? args.text.trim() : "";
+          if (!text) return { error: "نص الرسالة فاضي." };
+          const approved = await requestConfirmation(
+            "تأكيد إرسال رسالة للمجموعة",
+            `المجموعة: ${group.name}\n\nالرسالة: ${text.slice(0, 900)}`,
+          );
+          if (!approved) return { result: "cancelled", to: group.name, note: "المستخدم رفض الإرسال." };
+          await sendMessengerGroupMessage(group.id, {
+            body: text.slice(0, 3_900),
+            clientMessageId: `oscar-ai-group-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
+          });
+          await Promise.all([
+            queryClient.invalidateQueries({ queryKey: queryKeys.groups }),
+            queryClient.invalidateQueries({ queryKey: queryKeys.groupMessages(group.id) }),
+          ]);
+          return { result: "sent", to_group: group.name };
+        }
+        const page = await listMessengerGroupMessages(group.id, { limit: 50 });
+        const visible = page.messages.filter((message) => typeof message.body === "string" && message.body.trim());
+        if (name === "read_group_messages") {
+          const limit = Math.max(1, Math.min(10, Number(args.limit) || 8));
+          return {
+            group: group.name,
+            scope: "أحدث 50 رسالة متاحة في المجموعة",
+            messages: visible.slice(0, limit).map((message) => ({
+              sender: message.senderName,
+              text: message.body.slice(0, 700),
+              created_at: new Date(message.createdAt).toLocaleString("ar-EG", { timeZone: "Africa/Cairo" }),
+            })),
+          };
+        }
+        const query = typeof args.query === "string" ? args.query.trim().toLocaleLowerCase("ar") : "";
+        if (query.length < 2) return { error: "اكتب كلمة أو عبارة للبحث عنها." };
+        const terms = query.split(/\s+/).filter(Boolean);
+        const found = visible.filter((message) => terms.every((term) => message.body.toLocaleLowerCase("ar").includes(term))).slice(0, 8);
+        return {
+          group: group.name,
+          scope: "آخر 50 رسالة متاحة فقط",
+          totalMatchesReturned: found.length,
+          messages: found.map((message) => ({
+            sender: message.senderName,
+            text: message.body.slice(0, 700),
+            created_at: new Date(message.createdAt).toLocaleString("ar-EG", { timeZone: "Africa/Cairo" }),
+          })),
+        };
+      }
       const said = typeof args.contact_name === "string" ? args.contact_name : "";
       // Include archived chats too, otherwise a valid contact can appear "missing".
       const { conversations } = await listMessengerConversations({ includeArchived: true });
