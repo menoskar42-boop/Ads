@@ -1,5 +1,4 @@
 import { useAuth } from "@clerk/expo";
-import * as Crypto from "expo-crypto";
 import { fetch as expoFetch } from "expo/fetch";
 import { File } from "expo-file-system";
 import { useAudioPlayer } from "expo-audio";
@@ -132,6 +131,9 @@ export default function OscarAiChatScreen() {
       {!!error && <Text style={styles.error}>{error}</Text>}
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <View style={styles.composer}>
+          <Pressable accessibilityRole="button" accessibilityLabel="تغيير طريقة رد هذه الرسالة" onPress={() => setVoiceOverride((mode) => mode === "auto" ? "text" : mode === "text" ? "voice" : "auto")} style={styles.modeButton}>
+            <Text style={styles.modeText}>{voiceOverride === "auto" ? "تلقائي" : voiceOverride === "text" ? "نص" : "صوت"}</Text>
+          </Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel="تسجيل رسالة صوتية" onPress={() => setVoiceVisible(true)} style={styles.mic}>
             <Ionicons name="mic" size={21} color={colors.blue} />
           </Pressable>
@@ -169,6 +171,8 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
   composer: { flexDirection: "row", alignItems: "flex-end", gap: 9, padding: 12, borderTopWidth: 1, borderTopColor: colors.border },
   input: { flex: 1, maxHeight: 120, minHeight: 44, borderRadius: 22, paddingHorizontal: 15, paddingVertical: 10, color: colors.text, backgroundColor: colors.surface, fontSize: 15 },
+  modeButton: { minWidth: 48, height: 44, paddingHorizontal: 8, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: colors.surface },
+  modeText: { color: colors.blue, fontSize: 11, fontWeight: "700" },
   mic: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: colors.surface },
   voiceLabel: { color: colors.blue, fontSize: 11, marginTop: 5, textAlign: "right" },
   send: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.blue, alignItems: "center", justifyContent: "center" },
