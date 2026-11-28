@@ -36,6 +36,10 @@ const oscarAi = readFileSync(
   path.join(repoRoot, "artifacts/oscar-messenger/app/oscar-ai.tsx"),
   "utf8",
 );
+const inbox = readFileSync(
+  path.join(repoRoot, "artifacts/oscar-messenger/app/index.tsx"),
+  "utf8",
+);
 
 test("web recording selects only supported webm or mp4 formats", () => {
   assert.equal(
@@ -74,6 +78,14 @@ test("web recorder requests the microphone on tap and handles denial, cancel, li
   assert.match(modal, /تعذر إرسال التسجيل/);
   assert.match(modal, /navigator\.permissions\?\.query/);
   assert.match(modal, /name: "microphone"/);
+});
+
+test("Oscar AI is displayed as the first pinned contact-style inbox row", () => {
+  assert.match(inbox, /accessibilityLabel="افتح محادثة Oscar AI المثبتة"/);
+  assert.match(inbox, /<Text numberOfLines=\{1\} style=\{styles\.peerName\}>📌 Oscar AI<\/Text>/);
+  assert.match(inbox, /oscarAvatar:/);
+  assert.ok(inbox.indexOf("افتح محادثة Oscar AI المثبتة") < inbox.indexOf("renderItem={({ item })"));
+  assert.doesNotMatch(inbox, /accessibilityLabel="افتح محادثة Oscar AI"\s+onPress=\{\(\) => router\.push\("\/oscar-ai"\)\}\s+style=\{\(\{ pressed \}\) => \(\{/);
 });
 
 test("Oscar AI web voice uploads use native fetch for the framed binary request body", () => {
