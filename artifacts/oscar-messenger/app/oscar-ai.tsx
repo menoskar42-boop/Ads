@@ -115,5 +115,5 @@ const styles = StyleSheet.create({
   input: { flex: 1, maxHeight: 120, minHeight: 44, borderRadius: 22, paddingHorizontal: 15, paddingVertical: 10, color: colors.text, backgroundColor: colors.surface, fontSize: 15 },
   send: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.blue, alignItems: "center", justifyContent: "center" },
   disabled: { opacity: 0.45 },
-  error: { color: colors.danger, paddingHorizontal: 14, paddingVertical: 6, textAlign: "right" },
+  error: { color: colors.red, paddingHorizontal: 14, paddingVertical: 6, textAlign: "right" },
 });
