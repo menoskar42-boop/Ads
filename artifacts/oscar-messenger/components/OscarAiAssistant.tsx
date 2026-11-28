@@ -440,7 +440,7 @@ export function OscarAiAssistant({ getToken }: { getToken: () => Promise<string 
             messages: visible.slice(0, limit).map((message) => ({
               sender: message.senderName,
               text: message.body.slice(0, 700),
-              created_at: new Date(message.createdAt).toLocaleString("ar-EG", { timeZone: "Africa/Cairo" }),
+              created_at: (message.createdAt instanceof Date ? message.createdAt : new Date(String(message.createdAt))).toLocaleString("ar-EG", { timeZone: "Africa/Cairo" }),
             })),
           };
         }
@@ -455,7 +455,7 @@ export function OscarAiAssistant({ getToken }: { getToken: () => Promise<string 
           messages: found.map((message) => ({
             sender: message.senderName,
             text: message.body.slice(0, 700),
-            created_at: new Date(message.createdAt).toLocaleString("ar-EG", { timeZone: "Africa/Cairo" }),
+            created_at: (message.createdAt instanceof Date ? message.createdAt : new Date(String(message.createdAt))).toLocaleString("ar-EG", { timeZone: "Africa/Cairo" }),
           })),
         };
       }
