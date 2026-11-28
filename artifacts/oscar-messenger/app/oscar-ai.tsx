@@ -127,7 +127,10 @@ export default function OscarAiChatScreen() {
       new DataView(framed.buffer).setUint32(0, meta.length, false);
       framed.set(meta, 4);
       framed.set(audioBytes, 4 + meta.length);
-      const response = await expoFetch(apiUrl("/api/messenger/ai/chat/voice"), {
+      // Use the browser's native fetch for binary Web uploads. Expo's fetch
+      // adapter can reject a Uint8Array request body in the web runtime.
+      const uploadFetch = Platform.OS === "web" ? fetch : expoFetch;
+      const response = await uploadFetch(apiUrl("/api/messenger/ai/chat/voice"), {
         method: "POST",
         headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/octet-stream" },
         body: framed,
