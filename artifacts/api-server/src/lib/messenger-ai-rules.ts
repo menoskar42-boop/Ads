@@ -74,7 +74,8 @@ export async function createAiMessageRule(
   );
   if (!conversation.rows.length) return { ok: false, status: 404, error: "المحادثة غير موجودة." };
   const count = await pool.query(
-    `SELECT count(*)::int AS count FROM messenger_ai_message_rules WHERE user_id = $1`,
+    `SELECT count(*)::int AS count FROM messenger_ai_message_rules
+     WHERE user_id = $1 AND (expires_at IS NULL OR expires_at > now())`,
     [userId],
   );
   if (Number(count.rows[0]?.count ?? 0) >= 10) {
@@ -100,12 +101,13 @@ export async function listAiMessageRules(
   const result = await pool.query(
     `SELECT r.id, r.conversation_id, r.action, r.reply_text, r.repeat,
             r.expires_at, r.created_at, r.last_fired_at,
-            CASE WHEN c.user_a = $1 THEN peer.display_name ELSE peer.display_name END AS contact_name
+            peer.display_name AS contact_name
      FROM messenger_ai_message_rules r
      JOIN messenger_conversations c ON c.id = r.conversation_id
      JOIN messenger_profiles peer ON peer.user_id =
        CASE WHEN c.user_a = $1 THEN c.user_b ELSE c.user_a END
      WHERE r.user_id = $1
+       AND (r.expires_at IS NULL OR r.expires_at > now())
      ORDER BY r.created_at DESC LIMIT 20`,
     [userId],
   );
