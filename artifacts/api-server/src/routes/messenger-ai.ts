@@ -69,6 +69,19 @@ export function createMessengerAiRouter(dependencies: Dependencies = {}) {
     return db.pool;
   };
 
+  const parseTurnBody: RequestHandler = (req, res, next) => {
+    express.raw({
+      type: "application/octet-stream",
+      limit: TURN_MAX_AUDIO_BYTES + TURN_MAX_CONTEXT_BYTES + 4,
+    })(req, res, (error: unknown) => {
+      if (error) {
+        res.status(413).json({ error: "التسجيل أطول من اللازم." });
+        return;
+      }
+      next();
+    });
+  };
+
   router.post("/messenger/ai/tools/remind", requireAuth, async (req, res) => {
     if (req.body?.confirmed !== true) {
       res.status(400).json({ error: "لازم تأكد التذكير الأول." });
@@ -411,18 +424,6 @@ export function createMessengerAiRouter(dependencies: Dependencies = {}) {
   const fetcher = dependencies.fetcher ?? fetch;
   // All Gemini requests, including tool follow-ups, share one per-user daily budget.
   const turnUsage: Usage = new Map();
-  const parseTurnBody: RequestHandler = (req, res, next) => {
-    express.raw({
-      type: "application/octet-stream",
-      limit: TURN_MAX_AUDIO_BYTES + TURN_MAX_CONTEXT_BYTES + 4,
-    })(req, res, (error: unknown) => {
-      if (error) {
-        res.status(413).json({ error: "التسجيل أطول من اللازم." });
-        return;
-      }
-      next();
-    });
-  };
 
   router.post("/messenger/ai/turn", requireAuth, parseTurnBody, async (req, res) => {
     const upload = parseTurnUpload(Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0));
