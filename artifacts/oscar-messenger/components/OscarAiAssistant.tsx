@@ -13,6 +13,7 @@ import {
 import {
   createMessengerScheduledMessage,
   listMessengerConversations,
+  listMessengerMessages,
   sendMessengerMessage,
 } from "@workspace/api-client-react";
 import { apiUrl, queryKeys } from "../lib/api";
@@ -292,12 +293,78 @@ export function OscarAiAssistant({ getToken }: { getToken: () => Promise<string 
       const said = typeof args.contact_name === "string" ? args.contact_name : "";
       // Include archived chats too, otherwise a valid contact can appear "missing".
       const { conversations } = await listMessengerConversations({ includeArchived: true });
+
+      if (name === "search_messages" || name === "read_recent_messages") {
+        const requestedContact = typeof args.contact_name === "string" ? args.contact_name.trim() : "";
+        let targets = conversations.slice(0, 20);
+        if (requestedContact) {
+          const contactMatches = matchContacts(conversations, requestedContact);
+          if (!contactMatches.length) return { error: `مش لاقى محادثة باسم «${requestedContact}».` };
+          if (contactMatches.length > 1) return { error: "فيه أكتر من محادثة بالاسم ده — اسأل المستخدم يختار.", options: contactMatches.map((match) => match.name) };
+          targets = conversations.filter((conversation) => conversation.id === contactMatches[0].conversationId);
+        }
+        const batches = await Promise.all(targets.map(async (conversation) => {
+          try {
+            const result = await listMessengerMessages(conversation.id, { limit: 50 });
+            return result.messages
+              .filter((message) => !message.deleted && typeof message.body === "string" && message.body.trim())
+              .map((message) => ({
+                messageId: message.id,
+                conversationId: conversation.id,
+                contactName: conversation.peer.nickname || conversation.peer.displayName || "جهة اتصال",
+                text: message.body.slice(0, 500),
+                createdAt: message.createdAt instanceof Date ? message.createdAt.toISOString() : String(message.createdAt),
+                senderId: message.senderId,
+              }));
+          } catch {
+            return [];
+          }
+        }));
+        const messages = batches.flat().sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+        if (name === "read_recent_messages") {
+          const limit = Math.max(1, Math.min(10, Number(args.limit) || 8));
+          return { scope: "أحدث 50 رسالة في المحادثة المختارة", messages: messages.slice(0, limit) };
+        }
+        const query = typeof args.query === "string" ? args.query.trim().toLocaleLowerCase("ar") : "";
+        if (!query) return { error: "اكتب كلمة أو عبارة للبحث عنها." };
+        const terms = query.split(/\\s+/).filter(Boolean);
+        const matchesFound = messages.filter((message) => terms.every((term) => message.text.toLocaleLowerCase("ar").includes(term))).slice(0, 8);
+        return {
+          scope: requestedContact ? "آخر 50 رسالة في المحادثة المختارة" : "آخر 50 رسالة من أحدث 20 محادثة فقط",
+          totalMatchesReturned: matchesFound.length,
+          messages: matchesFound,
+        };
+      }
+
       const matches = matchContacts(conversations, said);
       if (!matches.length) return { error: `مش لاقى حد اسمه «${said}» فى محادثاتك.` };
       if (matches.length > 1) {
         return { error: "فيه أكتر من حد بالاسم ده — اسأل المستخدم يختار.", options: matches.map((match) => match.name) };
       }
       const contact = matches[0];
+      if (name === "reply_to_message") {
+        const messageId = typeof args.message_id === "string" ? args.message_id : "";
+        const text = typeof args.text === "string" ? args.text.trim() : "";
+        if (!messageId || !text) return { error: "الرسالة أو نص الرد غير مكتمل." };
+        const { messages } = await listMessengerMessages(contact.conversationId, { limit: 100 });
+        const original = messages.find((message) => message.id === messageId);
+        if (!original || original.deleted) return { error: "الرسالة الأصلية غير موجودة ضمن آخر 100 رسالة أو تم حذفها. ابحث عنها من جديد." };
+        const approved = await requestConfirmation(
+          "تأكيد الرد على رسالة",
+          `إلى: ${contact.name}\\nالرسالة الأصلية: ${original.body.slice(0, 500)}\\n\\nالرد المقترح: ${text.slice(0, 900)}`,
+        );
+        if (!approved) return { result: "cancelled", to: contact.name, note: "المستخدم رفض الرد." };
+        await sendMessengerMessage(contact.conversationId, {
+          body: `${text.slice(0, 3_900)}\\n\\n✍️ اتكتبت بـOscar AI`,
+          replyToMessageId: original.id,
+          clientMessageId: `oscar-ai-reply-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
+        });
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: queryKeys.messages(contact.conversationId) }),
+          queryClient.invalidateQueries({ queryKey: queryKeys.conversations }),
+        ]);
+        return { result: "replied", to: contact.name, toMessage: original.id };
+      }
       if (name === "start_messenger_call") {
         const approved = await requestConfirmation(
           "تأكيد بدء مكالمة صوتية",
