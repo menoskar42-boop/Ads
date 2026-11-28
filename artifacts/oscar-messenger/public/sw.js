@@ -89,6 +89,13 @@ self.addEventListener("push", (event) => {
     icon: `${APP_BASE}icons/icon-192.png`,
     data: { url },
   });
+  const notifyOpenClients = self.clients.matchAll({ type: "window", includeUncontrolled: true })
+    .then((windows) => Promise.all(windows.map((client) => {
+      client.postMessage({
+        type: "OSCAR_AI_PUSH_EVENT",
+        payload: { title, body, url, tag: typeof payload.tag === "string" ? payload.tag : "" },
+      });
+    })));
   const deliveryToken = payload.deliveryToken;
   const acknowledgeDelivery = deliveryToken &&
       typeof deliveryToken.messageId === "string" &&
@@ -111,7 +118,7 @@ self.addEventListener("push", (event) => {
           .catch(() => undefined)
       : Promise.resolve();
   event.waitUntil(
-    Promise.allSettled([showNotification, acknowledgeDelivery, updateBadge]),
+    Promise.allSettled([showNotification, acknowledgeDelivery, updateBadge, notifyOpenClients]),
   );
 });
 
