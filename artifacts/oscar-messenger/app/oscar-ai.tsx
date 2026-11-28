@@ -21,10 +21,6 @@ export default function OscarAiChatScreen() {
   const router = useRouter();
   const [chat, setChat] = useState<ChatData | null>(null);
   const [draft, setDraft] = useState("");
-  const [searchText, setSearchText] = useState("");
-  const [searchResults, setSearchResults] = useState<ChatMessage[]>([]);
-  const [searching, setSearching] = useState(false);
-  const [searchError, setSearchError] = useState("");
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
@@ -61,42 +57,6 @@ export default function OscarAiChatScreen() {
   }, [request]);
 
   useEffect(() => { if (isLoaded && isSignedIn) void load(); }, [isLoaded, isSignedIn, load]);
-
-  useEffect(() => {
-    const query = searchText.trim();
-    if (query.length < 2) {
-      setSearchResults([]);
-      setSearchError("");
-      setSearching(false);
-      return;
-    }
-    let active = true;
-    const timer = setTimeout(async () => {
-      setSearching(true);
-      setSearchError("");
-      try {
-        const token = await getToken();
-        if (!token) throw new Error("انتهت جلسة الدخول.");
-        const response = await fetch(
-          apiUrl(`/api/messenger/ai/chat/search?query=${encodeURIComponent(query)}`),
-          { headers: { Authorization: `Bearer ${token}` } },
-        );
-        const data = await response.json().catch(() => ({}));
-        if (!response.ok) {
-          throw new Error(typeof data.error === "string" ? data.error : "تعذر البحث في محادثة Oscar AI.");
-        }
-        if (active) setSearchResults(Array.isArray(data.results) ? data.results : []);
-      } catch (e) {
-        if (active) setSearchError(e instanceof Error ? e.message : "تعذر البحث.");
-      } finally {
-        if (active) setSearching(false);
-      }
-    }, 250);
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
-  }, [searchText, getToken]);
 
   useEffect(() => () => {
     audioPlayer.pause();
@@ -214,38 +174,12 @@ export default function OscarAiChatScreen() {
         <View style={styles.avatar}><Ionicons name="sparkles" size={22} color="#fff" /></View>
         <View style={styles.headerText}><Text style={styles.title}>Oscar AI</Text><Text style={styles.subtitle}>مساعدك الشخصي</Text></View>
       </View>
-      <View style={styles.searchBox}>
-        <Ionicons name="search-outline" size={18} color={colors.muted} />
-        <TextInput
-          accessibilityLabel="ابحث في محادثة Oscar AI"
-          value={searchText}
-          onChangeText={setSearchText}
-          placeholder="ابحث في محادثتك مع Oscar..."
-          placeholderTextColor={colors.muted}
-          style={styles.searchInput}
-          textAlign="right"
-          returnKeyType="search"
-        />
-        {!!searchText && (
-          <Pressable accessibilityRole="button" accessibilityLabel="مسح البحث" onPress={() => setSearchText("")}>
-            <Ionicons name="close-circle" size={18} color={colors.muted} />
-          </Pressable>
-        )}
-      </View>
-      {searchText.trim().length >= 2 && (
-        <View style={styles.searchStatus}>
-          {searching ? <ActivityIndicator size="small" color={colors.blue} /> : null}
-          {!!searchError && <Text style={styles.error}>{searchError}</Text>}
-          {!searching && !searchError && searchResults.length === 0 ? <Text style={styles.searchHint}>لا توجد نتائج مطابقة.</Text> : null}
-          {!searching && searchResults.length > 0 ? <Text style={styles.searchHint}>نتائج البحث: {searchResults.length}</Text> : null}
-        </View>
-      )}
       {loading ? <View style={styles.center}><ActivityIndicator color={colors.blue} /></View> : (
         <FlatList
           ref={list}
           style={styles.list}
           contentContainerStyle={styles.messages}
-          data={searchText.trim().length >= 2 ? searchResults : chat?.messages ?? []}
+          data={chat?.messages ?? []}
           keyExtractor={(item) => item.id}
           ListEmptyComponent={<View style={styles.welcome}><Ionicons name="sparkles" size={30} color={colors.blue} /><Text style={styles.welcomeTitle}>أهلاً بيك، أنا Oscar</Text><Text style={styles.welcomeText}>اكتب سؤالك أو ابعتلي اللي محتاج مساعدة فيه.</Text></View>}
           renderItem={({ item }) => <View style={[styles.bubble, item.role === "user" ? styles.userBubble : styles.aiBubble]}><Text style={styles.messageText}>{item.content}</Text>{item.role === "assistant" && item.responseType === "voice" ? <Pressable accessibilityRole="button" onPress={() => void replayMessage(item)} style={styles.replay}>{audioBusyId === item.id ? <ActivityIndicator size="small" color={colors.blue} /> : <Ionicons name="volume-high" size={17} color={colors.blue} />}<Text style={styles.voiceLabel}>تشغيل الرد الصوتي</Text></Pressable> : null}</View>}
@@ -282,10 +216,6 @@ const styles = StyleSheet.create({
   headerText: { flex: 1 },
   title: { color: colors.text, fontSize: 17, fontWeight: "700", textAlign: "right" },
   subtitle: { color: colors.muted, fontSize: 12, textAlign: "right", marginTop: 2 },
-  searchBox: { minHeight: 44, flexDirection: "row-reverse", alignItems: "center", gap: 9, marginHorizontal: 14, marginTop: 10, marginBottom: 4, paddingHorizontal: 12, borderRadius: 13, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
-  searchInput: { flex: 1, minHeight: 42, color: colors.text, fontSize: 13 },
-  searchStatus: { minHeight: 22, flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: 8, paddingHorizontal: 16 },
-  searchHint: { color: colors.muted, fontSize: 11, textAlign: "right" },
   list: { flex: 1 },
   messages: { padding: 14, gap: 10, flexGrow: 1, justifyContent: "flex-end" },
   bubble: { maxWidth: "86%", borderRadius: 17, paddingHorizontal: 14, paddingVertical: 10 },
