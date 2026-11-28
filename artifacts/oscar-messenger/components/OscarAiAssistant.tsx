@@ -293,6 +293,56 @@ export function OscarAiAssistant({ getToken }: { getToken: () => Promise<string 
 
   const runMessageTool = useCallback(async (name: unknown, args: Record<string, unknown>) => {
     try {
+      if (name === "set_reminder" || name === "list_reminders" || name === "cancel_reminder") {
+        const token = await getToken();
+        if (!token) return { error: "انتهت جلسة الدخول." };
+        if (name === "set_reminder") {
+          const text = typeof args.text === "string" ? args.text.trim() : "";
+          const dueAt = new Date(typeof args.dueAt === "string" ? args.dueAt : "");
+          if (!text || text.length > 300 || Number.isNaN(dueAt.getTime()) || dueAt.getTime() < Date.now() + 60_000) {
+            return { error: "نص التذكير أو الموعد غير صالح. لازم الموعد يكون بعد دقيقة على الأقل." };
+          }
+          const approved = await requestConfirmation(
+            "تأكيد إنشاء تذكير",
+            `التذكير: ${text}\nالموعد: ${dueAt.toLocaleString("ar-EG", { timeZone: "Africa/Cairo", dateStyle: "full", timeStyle: "short" })}`,
+          );
+          if (!approved) return { result: "cancelled", note: "المستخدم رفض إنشاء التذكير." };
+          const response = await fetch(apiUrl("/api/messenger/ai/tools/remind"), {
+            method: "POST",
+            headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+            body: JSON.stringify({ text, dueAt: dueAt.toISOString(), confirmed: true }),
+          });
+          const payload = await response.json().catch(() => ({}));
+          if (!response.ok) return { error: typeof payload.error === "string" ? payload.error : "تعذر إنشاء التذكير." };
+          return { result: "reminder_created", text, due_at: dueAt.toLocaleString("ar-EG", { timeZone: "Africa/Cairo", dateStyle: "medium", timeStyle: "short" }) };
+        }
+        if (name === "list_reminders") {
+          const response = await fetch(apiUrl("/api/messenger/ai/reminders"), {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          const payload = await response.json().catch(() => ({}));
+          if (!response.ok) return { error: typeof payload.error === "string" ? payload.error : "تعذر تحميل التذكيرات." };
+          return {
+            reminders: (Array.isArray(payload.reminders) ? payload.reminders : []).map((item: any) => ({
+              id: item.id,
+              text: item.text,
+              due_at: new Date(item.due_at).toLocaleString("ar-EG", { timeZone: "Africa/Cairo", dateStyle: "medium", timeStyle: "short" }),
+              status: item.status,
+            })),
+          };
+        }
+        const reminderId = typeof args.reminder_id === "string" ? args.reminder_id.trim() : "";
+        if (!reminderId) return { error: "حدد التذكير الذي تريد إلغاءه من القائمة." };
+        const approved = await requestConfirmation("تأكيد إلغاء التذكير", "هل تريد إلغاء هذا التذكير؟");
+        if (!approved) return { result: "cancelled", note: "المستخدم ألغى عملية الإلغاء." };
+        const response = await fetch(apiUrl(`/api/messenger/ai/reminders/${encodeURIComponent(reminderId)}/cancel`), {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) return { error: typeof payload.error === "string" ? payload.error : "تعذر إلغاء التذكير." };
+        return { result: payload.cancelled ? "reminder_cancelled" : "not_pending" };
+      }
       if (name === "read_group_messages" || name === "search_group_messages" || name === "send_group_message") {
         const { groups } = await listMessengerGroups();
         const requestedGroup = typeof args.group_name === "string" ? args.group_name.trim() : "";
