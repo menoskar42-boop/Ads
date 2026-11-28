@@ -215,29 +215,38 @@ export function createMessengerAiRouter(dependencies: Dependencies = {}) {
       res.status(503).json({ error: "تخزين Messenger غير متاح." });
       return;
     }
-    const content = typeof req.body?.content === "string" ? req.body.content : "";
+    const rawContent = typeof req.body?.content === "string" ? req.body.content.trim() : "";
     const inputType = req.body?.inputType === "voice" ? "voice" : "text";
+    const forcedMode = /(?:رد|جاوب|كلمنى|كلمني)\s*(?:عليا\s*)?(?:بصوت|صوتى|صوتي)/i.test(rawContent)
+      ? "voice"
+      : /(?:اكتب|رد|جاوب)\s*(?:عليا\s*)?(?:كتابة|كتابي|بنص|نص)/i.test(rawContent)
+        ? "text"
+        : null;
+    const content = rawContent
+      .replace(/(?:رد|جاوب|كلمنى|كلمني)\s*(?:عليا\s*)?(?:بصوت|صوتى|صوتي)/ig, "")
+      .replace(/(?:اكتب|رد|جاوب)\s*(?:عليا\s*)?(?:كتابة|كتابي|بنص|نص)/ig, "")
+      .trim();
+    const userId = String(res.locals.userId);
+    const current = await getOscarAiChatHistory(pool, userId);
+    if (!current.ok) {
+      res.status(current.status).json({ error: current.error });
+      return;
+    }
     const responseType =
       req.body?.responseType === "voice" || req.body?.responseType === "text"
         ? req.body.responseType
-        : null;
-    const result = await createOscarAiChatMessage(
-      pool,
-      String(res.locals.userId),
-      content,
-      inputType,
-      responseType,
-    );
+        : forcedMode ?? (inputType === "voice" ? "voice" : current.responseMode === "voice" ? "voice" : "text");
+    const result = await createOscarAiChatMessage(pool, userId, content, inputType, responseType);
     if (!result.ok) {
       res.status(result.status).json({ error: result.error });
       return;
     }
-    const limited = reserveTurn(String(res.locals.userId), turnUsage);
+    const limited = reserveTurn(userId, turnUsage);
     if (limited) {
       res.status(limited.status).json({ error: limited.error });
       return;
     }
-    const history = await getOscarAiChatHistory(pool, String(res.locals.userId));
+    const history = await getOscarAiChatHistory(pool, userId);
     if (!history.ok) {
       res.status(history.status).json({ error: history.error });
       return;
@@ -251,20 +260,32 @@ export function createMessengerAiRouter(dependencies: Dependencies = {}) {
       res.status(502).json({ error: "Oscar AI لم يرجع ردًا نصيًا صالحًا لهذه المحادثة." });
       return;
     }
-    const responseType =
-      result.message.responseType ??
-      (result.message.inputType === "voice" || history.responseMode === "voice"
-        ? "voice"
-        : "text");
     const saved = await saveOscarAiAssistantMessage(
-      pool,
-      String(res.locals.userId),
-      result.conversationId,
-      generated.reply,
-      responseType,
+      pool, userId, result.conversationId, generated.reply, responseType,
     );
     if (!saved.ok) {
       res.status(saved.status).json({ error: saved.error });
+      return;
+    }
+    if (responseType === "voice") {
+      const speechLimit = reserveTurn(userId, turnUsage, Date.now(), TURN_DAILY_LIMIT);
+      if (speechLimit) {
+        res.status(speechLimit.status).json({ error: speechLimit.error });
+        return;
+      }
+      const speech = await synthesizeGeminiSpeech(apiKey(), generated.reply, "female", fetcher);
+      if (!speech.ok) {
+        res.status(speech.status).json({ error: speech.error });
+        return;
+      }
+      res.status(201).json({
+        conversationId: result.conversationId,
+        message: result.message,
+        reply: saved.message,
+        responseType,
+        audio: speech.audio.toString("base64"),
+        audioMimeType: speech.mimeType,
+      });
       return;
     }
     res.status(201).json({
