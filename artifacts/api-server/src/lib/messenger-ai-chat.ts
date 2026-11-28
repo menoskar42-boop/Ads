@@ -1,0 +1,158 @@
+import { randomUUID } from "node:crypto";
+
+type ChatPool = {
+  query: <T = any>(sql: string, values?: unknown[]) => Promise<{ rows: T[] }>;
+};
+
+type ResponseMode = "auto" | "text" | "voice";
+type InputType = "text" | "voice";
+type ResponseType = "text" | "voice";
+
+type ChatMessageRow = {
+  id: string;
+  conversation_id: string;
+  role: "user" | "assistant";
+  content: string;
+  input_type: InputType;
+  response_type: ResponseType | null;
+  created_at: Date | string;
+};
+
+type ChatConversationRow = {
+  id: string;
+  response_mode: ResponseMode;
+  created_at: Date | string;
+  updated_at: Date | string;
+};
+
+const schemaCache = new WeakMap<object, { checkedAt: number; ready: boolean }>();
+
+export async function hasOscarAiChatSchema(pool: ChatPool): Promise<boolean> {
+  const cached = schemaCache.get(pool);
+  if (cached && Date.now() - cached.checkedAt < 15_000) return cached.ready;
+  try {
+    const result = await pool.query(
+      `SELECT count(*)::int AS table_count
+       FROM information_schema.tables
+       WHERE table_schema = current_schema()
+         AND table_name = ANY($1::text[])`,
+      [["messenger_ai_conversations", "messenger_ai_messages"]],
+    );
+    const ready = Number(result.rows[0]?.table_count) === 2;
+    schemaCache.set(pool, { checkedAt: Date.now(), ready });
+    return ready;
+  } catch {
+    schemaCache.set(pool, { checkedAt: Date.now(), ready: false });
+    return false;
+  }
+}
+
+async function ensureConversation(pool: ChatPool, userId: string): Promise<ChatConversationRow> {
+  const result = await pool.query<ChatConversationRow>(
+    `INSERT INTO messenger_ai_conversations (id, user_id)
+     VALUES ($1, $2)
+     ON CONFLICT (user_id) DO UPDATE SET updated_at = messenger_ai_conversations.updated_at
+     RETURNING id, response_mode, created_at, updated_at`,
+    [randomUUID(), userId],
+  );
+  return result.rows[0];
+}
+
+function publicMessage(row: ChatMessageRow) {
+  return {
+    id: row.id,
+    role: row.role,
+    content: row.content,
+    inputType: row.input_type,
+    responseType: row.response_type,
+    createdAt: row.created_at,
+  };
+}
+
+function unavailable() {
+  return {
+    ok: false as const,
+    status: 503,
+    error: "ميزة محادثة Oscar AI محتاجة تطبيق تحديث قاعدة البيانات 0018.",
+  };
+}
+
+export async function getOscarAiChat(
+  pool: ChatPool,
+  userId: string,
+): Promise<
+  | { ok: true; conversation: { id: string; responseMode: ResponseMode; createdAt: Date | string; updatedAt: Date | string }; messages: ReturnType<typeof publicMessage>[] }
+  | { ok: false; status: number; error: string }
+> {
+  if (!(await hasOscarAiChatSchema(pool))) return unavailable();
+  const conversation = await ensureConversation(pool, userId);
+  const result = await pool.query<ChatMessageRow>(
+    `SELECT id, conversation_id, role, content, input_type, response_type, created_at
+     FROM messenger_ai_messages
+     WHERE conversation_id = $1
+     ORDER BY created_at DESC, id DESC
+     LIMIT 100`,
+    [conversation.id],
+  );
+  return {
+    ok: true,
+    conversation: {
+      id: conversation.id,
+      responseMode: conversation.response_mode,
+      createdAt: conversation.created_at,
+      updatedAt: conversation.updated_at,
+    },
+    messages: result.rows.reverse().map(publicMessage),
+  };
+}
+
+export async function updateOscarAiChatResponseMode(
+  pool: ChatPool,
+  userId: string,
+  mode: ResponseMode,
+): Promise<{ ok: true; responseMode: ResponseMode } | { ok: false; status: number; error: string }> {
+  if (!(await hasOscarAiChatSchema(pool))) return unavailable();
+  const conversation = await ensureConversation(pool, userId);
+  const result = await pool.query<{ response_mode: ResponseMode }>(
+    `UPDATE messenger_ai_conversations
+     SET response_mode = $2, updated_at = now()
+     WHERE id = $1 AND user_id = $3
+     RETURNING response_mode`,
+    [conversation.id, mode, userId],
+  );
+  return { ok: true, responseMode: result.rows[0].response_mode };
+}
+
+export async function createOscarAiChatMessage(
+  pool: ChatPool,
+  userId: string,
+  contentValue: string,
+  inputType: InputType,
+  responseType: ResponseType | null,
+): Promise<
+  | { ok: true; conversationId: string; message: ReturnType<typeof publicMessage> }
+  | { ok: false; status: number; error: string }
+> {
+  if (!(await hasOscarAiChatSchema(pool))) return unavailable();
+  const content = contentValue.trim();
+  if (!content || content.length > 8_000) {
+    return { ok: false, status: 400, error: "الرسالة فاضية أو أطول من 8000 حرف." };
+  }
+  const conversation = await ensureConversation(pool, userId);
+  const result = await pool.query<ChatMessageRow>(
+    `INSERT INTO messenger_ai_messages
+       (id, conversation_id, role, content, input_type, response_type)
+     VALUES ($1, $2, 'user', $3, $4, $5)
+     RETURNING id, conversation_id, role, content, input_type, response_type, created_at`,
+    [randomUUID(), conversation.id, content, inputType, responseType],
+  );
+  await pool.query(
+    "UPDATE messenger_ai_conversations SET updated_at = now() WHERE id = $1 AND user_id = $2",
+    [conversation.id, userId],
+  );
+  return {
+    ok: true,
+    conversationId: conversation.id,
+    message: publicMessage(result.rows[0]),
+  };
+}
