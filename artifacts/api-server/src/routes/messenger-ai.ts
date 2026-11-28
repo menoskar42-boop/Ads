@@ -249,14 +249,14 @@ export function createMessengerAiRouter(dependencies: Dependencies = {}) {
       req.body?.responseType === "voice" || req.body?.responseType === "text"
         ? req.body.responseType
         : forcedMode ?? (inputType === "voice" ? "voice" : current.responseMode === "voice" ? "voice" : "text");
-    const result = await createOscarAiChatMessage(pool, userId, content, inputType, responseType);
-    if (!result.ok) {
-      res.status(result.status).json({ error: result.error });
-      return;
-    }
     const limited = reserveTurn(userId, turnUsage);
     if (limited) {
       res.status(limited.status).json({ error: limited.error });
+      return;
+    }
+    const result = await createOscarAiChatMessage(pool, userId, content, inputType, responseType);
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
       return;
     }
     const history = await getOscarAiChatHistory(pool, userId);
