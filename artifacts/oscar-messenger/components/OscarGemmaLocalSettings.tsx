@@ -10,7 +10,8 @@ import {
 } from "react-native";
 import { colors } from "../lib/theme";
 
-const MODEL_URI = "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it-web.litertlm";
+const MODEL_URI = "/oscar-messenger/models/gemma-4-E2B-it-web.litertlm";
+const MODEL_SIZE_BYTES = 2_008_432_640;
 const RUNTIME_URL = "https://cdn.jsdelivr.net/npm/@litert-lm/core/+esm";
 
 type GemmaChunk = { content?: Array<{ type?: string; text?: string }> };
@@ -85,6 +86,14 @@ export function OscarGemmaLocalSettings() {
     setLoading(true);
     setError("");
     try {
+      const modelResponse = await fetch(MODEL_URI, { method: "HEAD", cache: "no-store" });
+      if (!modelResponse.ok) {
+        throw new Error("ملف Gemma غير موجود على استضافة Oscar حتى الآن. يجب رفعه إلى مجلد public/models أولًا.");
+      }
+      const actualSize = Number(modelResponse.headers.get("content-length") || 0);
+      if (actualSize && actualSize !== MODEL_SIZE_BYTES) {
+        throw new Error("حجم ملف Gemma على الاستضافة غير مطابق للنسخة المطلوبة. أعد رفع الملف الصحيح.");
+      }
       const runtime = await loadRuntime();
       const engine = await runtime.Engine.create({
         model: MODEL_URI,
@@ -147,7 +156,7 @@ export function OscarGemmaLocalSettings() {
       <Text style={styles.heading}>Gemma محليًا على الجهاز، تجربة أولية</Text>
       <Text style={styles.description}>
         النموذج يعمل على جهازك من خلال WebGPU، ولا نرسل أسئلتك إلى خادم Oscar أو Gemini في هذه التجربة.
-        عند التشغيل يتم تنزيل ملف النموذج مباشرة من Hugging Face إلى مساحة التخزين التي يديرها المتصفح على جهازك، وليس إلى قواعد بيانات Oscar. حجم ملف الويب حوالي 2.01 جيجابايت، ويحتاج مساحة وبيانات كافية. إصدار الويب الحالي يدعم المحادثة النصية فقط.
+        يتم تنزيل ملف النموذج من استضافة Oscar إلى جهازك، وليس إلى قواعد بيانات Oscar. حجم ملف الويب حوالي 2.01 جيجابايت، ويحتاج مساحة وبيانات كافية. إصدار الويب الحالي يدعم المحادثة النصية فقط.
       </Text>
       <Text style={styles.description}>
         <Text
@@ -157,7 +166,7 @@ export function OscarGemmaLocalSettings() {
           }}
           style={styles.modelLink}
         >
-          رابط تحميل ملف Gemma المباشر من Hugging Face (حوالي 2.01 جيجابايت)
+          رابط تحميل Gemma المباشر من استضافة Oscar (حوالي 2.01 جيجابايت)
         </Text>
       </Text>
       {supported === null ? (
