@@ -126,7 +126,7 @@ test("the Live setup carries the chosen voice, the rounded location, and search"
   assert.deepEqual(female.tools[0], { googleSearch: {} });
   // Both message styles are available regardless of the old global preference.
   const tools = female.tools.flatMap((item) => item.functionDeclarations ?? []);
-  assert.deepEqual(tools.map((item) => item.name), ["send_message", "record_voice_message", "start_messenger_call", "schedule_message"]);
+  assert.deepEqual(tools.map((item) => item.name), ["search_messages", "read_recent_messages", "reply_to_message", "send_message", "record_voice_message", "start_messenger_call", "schedule_message"]);
   const text = buildGeminiLiveSetup(parseGeminiLiveOptions({ messageMode: "text" }));
   assert.deepEqual(text.tools.flatMap((item) => item.functionDeclarations ?? []).map((item) => item.name), tools.map((item) => item.name));
   assert.match(text.systemInstruction.parts[0].text, /start_messenger_call/);
