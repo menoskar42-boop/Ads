@@ -77,6 +77,42 @@ export function buildGeminiLiveSetup(options: GeminiLiveOptions = {}) {
       },
     },
     {
+      name: "read_group_messages",
+      description: "يعرض أحدث الرسائل في مجموعة ينتمي إليها المستخدم، مع أسماء المرسلين.",
+      parameters: {
+        type: "OBJECT",
+        properties: {
+          group_name: { type: "STRING", description: "اسم المجموعة كما يعرفها المستخدم" },
+          limit: { type: "INTEGER", description: "عدد الرسائل من 1 إلى 10" },
+        },
+        required: ["group_name"],
+      },
+    },
+    {
+      name: "search_group_messages",
+      description: "يبحث في الرسائل الحديثة داخل مجموعات المستخدم فقط.",
+      parameters: {
+        type: "OBJECT",
+        properties: {
+          query: { type: "STRING", description: "الكلمة أو العبارة المطلوبة" },
+          group_name: { type: "STRING", description: "اسم المجموعة اختياريًا" },
+        },
+        required: ["query"],
+      },
+    },
+    {
+      name: "send_group_message",
+      description: "يرسل رسالة نصية إلى مجموعة في Oscar Messenger بعد موافقة المستخدم.",
+      parameters: {
+        type: "OBJECT",
+        properties: {
+          group_name: { type: "STRING", description: "اسم المجموعة" },
+          text: { type: "STRING", description: "نص الرسالة" },
+        },
+        required: ["group_name", "text"],
+      },
+    },
+    {
       name: "send_message",
       description: "يبعت رسالة نصية لجهة اتصال فى Oscar Messenger بعد موافقة المستخدم.",
       parameters: {
@@ -113,7 +149,8 @@ export function buildGeminiLiveSetup(options: GeminiLiveOptions = {}) {
   ];
   const messageRule =
     " تقدر تبحث عن الرسائل الحديثة بأداة search_messages، أو تقرأ آخر رسائل شخص بأداة read_recent_messages. البحث متاح فقط داخل محادثات المستخدم التي يملك صلاحية الوصول إليها، ويشمل آخر 50 رسالة من أحدث 20 محادثة كحد أقصى؛ وضّح هذا النطاق ولا تدّعِ البحث في الأرشيف الكامل. استخدم reply_to_message للرد على رسالة محددة من نتائج البحث، ولا تستخدمه قبل التأكد من أن الرسالة موجودة وغير محذوفة. اعرض نص الرسالة الأصلية والرد المقترح واطلب موافقة صريحة قبل الإرسال. " +
-    " لما المستخدم يطلب يرسل رسالة، اختار الأداة حسب طلبه: send_message لو عايز رسالة مكتوبة، أو record_voice_message لو عايز يسجل بصوته. ولما يطلب مكالمة صوتية داخل Oscar Messenger استخدم start_messenger_call. التطبيق هيطلب موافقته الصريحة قبل الإرسال أو بدء التسجيل أو المكالمة. مكالمات الأداة صوتية داخل Messenger وليست اتصالًا هاتفيًا برقم خارجي.";
+    " تقدر كمان تقرأ أو تبحث في مجموعات المستخدم بأدوات read_group_messages وsearch_group_messages، أو ترسل للمجموعة بأداة send_group_message بعد عرض النص وطلب موافقة صريحة. لا تفترض عضوية المستخدم في مجموعة غير ظاهرة في النتائج. " +
+    " لما المستخدم يطلب يرسل رسالة لشخص، اختار send_message أو record_voice_message حسب طلبه. ولما يطلب مكالمة صوتية داخل Oscar Messenger استخدم start_messenger_call. التطبيق هيطلب موافقته الصريحة قبل الإرسال أو بدء التسجيل أو المكالمة. مكالمات الأداة صوتية داخل Messenger وليست اتصالًا هاتفيًا برقم خارجي.";
   const scheduleTool = {
     name: "schedule_message",
     description:
