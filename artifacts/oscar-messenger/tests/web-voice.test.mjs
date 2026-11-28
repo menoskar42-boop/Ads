@@ -48,6 +48,10 @@ const aiChatStore = readFileSync(
   path.join(repoRoot, "artifacts/api-server/src/lib/messenger-ai-chat.ts"),
   "utf8",
 );
+const globalSearchRoute = readFileSync(
+  path.join(repoRoot, "artifacts/api-server/src/routes/messenger-tools.ts"),
+  "utf8",
+);
 
 test("web recording selects only supported webm or mp4 formats", () => {
   assert.equal(
@@ -88,14 +92,18 @@ test("web recorder requests the microphone on tap and handles denial, cancel, li
   assert.match(modal, /name: "microphone"/);
 });
 
-test("Oscar AI search covers persisted conversation history through an authenticated endpoint", () => {
-  assert.match(oscarAi, /accessibilityLabel="ابحث في محادثة Oscar AI"/);
-  assert.match(oscarAi, /\/api\/messenger\/ai\/chat\/search\?query=/);
-  assert.match(oscarAi, /encodeURIComponent\(query\)/);
-  assert.match(aiRoute, /router\.get\("\/messenger\/ai\/chat\/search"/);
-  assert.match(aiRoute, /searchOscarAiChatMessages\(pool, String\(res\.locals\.userId\), query\)/);
+test("Oscar AI messages appear in the existing inbox-wide message search", () => {
+  assert.match(inbox, /accessibilityLabel="البحث في الرسائل"/);
+  assert.match(inbox, /searchMessengerMessages\(\{ query: searchText\.trim\(\) \}\)/);
+  assert.match(inbox, /if \(result\.conversationId === "oscar-ai"\)/);
+  assert.match(inbox, /router\.push\("\/oscar-ai"\)/);
+  assert.match(globalSearchRoute, /router\.get\("\/messenger\/search"/);
+  assert.match(globalSearchRoute, /searchOscarAiChatMessages\(pool, userId, query\)/);
+  assert.match(globalSearchRoute, /peerName: "Oscar AI"/);
+  assert.match(globalSearchRoute, /conversationId: "oscar-ai"/);
   assert.match(aiChatStore, /FROM messenger_ai_messages m[\s\S]*WHERE c\.user_id = \$1 AND m\.content ILIKE/);
-  assert.match(aiChatStore, /LIMIT 100/);
+  assert.match(globalSearchRoute, /\[\.\.\.regularResults, \.\.\.aiResults\]/);
+  assert.doesNotMatch(oscarAi, /ابحث في محادثة Oscar AI|chat\/search/);
 });
 
 test("Oscar AI send failures remain visible after refreshing the saved user message", () => {
