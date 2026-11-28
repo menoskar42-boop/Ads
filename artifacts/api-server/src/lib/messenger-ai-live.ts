@@ -113,6 +113,32 @@ export function buildGeminiLiveSetup(options: GeminiLiveOptions = {}) {
       },
     },
     {
+      name: "set_reminder",
+      description: "ينشئ تذكيرًا شخصيًا للمستخدم في موعد محدد بعد عرض النص والموعد وطلب موافقته.",
+      parameters: {
+        type: "OBJECT",
+        properties: {
+          text: { type: "STRING", description: "نص التذكير، حتى 300 حرف" },
+          dueAt: { type: "STRING", description: "موعد ISO 8601 مع إزاحة توقيت القاهرة" },
+        },
+        required: ["text", "dueAt"],
+      },
+    },
+    {
+      name: "list_reminders",
+      description: "يعرض تذكيرات المستخدم القادمة أو التي تم إرسالها مؤخرًا.",
+      parameters: { type: "OBJECT", properties: {} },
+    },
+    {
+      name: "cancel_reminder",
+      description: "يلغي تذكيرًا شخصيًا للمستخدم باستخدام معرّفه بعد تحديده من قائمته.",
+      parameters: {
+        type: "OBJECT",
+        properties: { reminder_id: { type: "STRING", description: "معرّف التذكير من قائمة تذكيرات المستخدم" } },
+        required: ["reminder_id"],
+      },
+    },
+    {
       name: "send_message",
       description: "يبعت رسالة نصية لجهة اتصال فى Oscar Messenger بعد موافقة المستخدم.",
       parameters: {
@@ -150,6 +176,7 @@ export function buildGeminiLiveSetup(options: GeminiLiveOptions = {}) {
   const messageRule =
     " تقدر تبحث عن الرسائل الحديثة بأداة search_messages، أو تقرأ آخر رسائل شخص بأداة read_recent_messages. البحث متاح فقط داخل محادثات المستخدم التي يملك صلاحية الوصول إليها، ويشمل آخر 50 رسالة من أحدث 20 محادثة كحد أقصى؛ وضّح هذا النطاق ولا تدّعِ البحث في الأرشيف الكامل. استخدم reply_to_message للرد على رسالة محددة من نتائج البحث، ولا تستخدمه قبل التأكد من أن الرسالة موجودة وغير محذوفة. اعرض نص الرسالة الأصلية والرد المقترح واطلب موافقة صريحة قبل الإرسال. " +
     " تقدر كمان تقرأ أو تبحث في مجموعات المستخدم بأدوات read_group_messages وsearch_group_messages، أو ترسل للمجموعة بأداة send_group_message بعد عرض النص وطلب موافقة صريحة. لا تفترض عضوية المستخدم في مجموعة غير ظاهرة في النتائج. " +
+    " لإنشاء تذكير استخدم set_reminder، وحوّل الوقت النسبي إلى توقيت القاهرة Africa/Cairo اعتمادًا على تاريخ ووقت القاهرة في بداية الجلسة. كرر نص التذكير والموعد بوضوح، ولا تنشئه قبل موافقة صريحة. استخدم list_reminders لعرض القائمة وcancel_reminder للإلغاء فقط بعد تحديد التذكير الصحيح. " +
     " لما المستخدم يطلب يرسل رسالة لشخص، اختار send_message أو record_voice_message حسب طلبه. ولما يطلب مكالمة صوتية داخل Oscar Messenger استخدم start_messenger_call. التطبيق هيطلب موافقته الصريحة قبل الإرسال أو بدء التسجيل أو المكالمة. مكالمات الأداة صوتية داخل Messenger وليست اتصالًا هاتفيًا برقم خارجي.";
   const scheduleTool = {
     name: "schedule_message",
