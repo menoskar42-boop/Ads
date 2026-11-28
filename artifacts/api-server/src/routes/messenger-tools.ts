@@ -22,6 +22,7 @@ import { notifyConversationMessage } from "../lib/messenger-web-push";
 import { canSendDirectMessage, MESSENGER_BLOCKED_SEND_ERROR } from "../lib/messenger-blocks";
 import { messagePublicContent } from "../lib/messenger-edit-delete";
 import { publishConversationUpdate } from "../lib/messenger-events.ts";
+import { searchOscarAiChatMessages } from "../lib/messenger-ai-chat.ts";
 
 type DbPool = Awaited<ReturnType<typeof loadPool>>;
 
@@ -255,19 +256,37 @@ router.get("/messenger/search", requireAuth, async (req, res, next) => {
        LIMIT 40`,
       [userId, `%${escaped}%`],
     );
-    res.json({
-      results: result.rows.map((row) => ({
-        id: row.id,
-        conversationId: row.conversation_id,
-        senderId: row.sender_id,
-        peerName: row.peer_name,
-        body: row.body,
-        messageType: row.message_type === "audio" || row.message_type === "media"
-          ? row.message_type
-          : "text",
-        createdAt: new Date(row.created_at).toISOString(),
-      })),
-    });
+    const regularResults = result.rows.map((row) => ({
+      id: row.id,
+      conversationId: row.conversation_id,
+      senderId: row.sender_id,
+      peerName: row.peer_name,
+      body: row.body,
+      messageType: row.message_type === "audio" || row.message_type === "media"
+        ? row.message_type
+        : "text",
+      createdAt: new Date(row.created_at).toISOString(),
+    }));
+
+    // Include Oscar AI messages in the existing inbox-wide search results.
+    // If the optional AI chat schema is not installed, regular search still works.
+    const aiSearch = await searchOscarAiChatMessages(pool, userId, query);
+    const aiResults = aiSearch.ok
+      ? aiSearch.results.map((message) => ({
+          id: message.id,
+          conversationId: "oscar-ai",
+          senderId: message.role,
+          peerName: "Oscar AI",
+          body: message.content,
+          messageType: "text" as const,
+          createdAt: new Date(message.createdAt).toISOString(),
+        }))
+      : [];
+
+    const results = [...regularResults, ...aiResults]
+      .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+      .slice(0, 40);
+    res.json({ results });
   } catch (error) {
     next(error);
   }
