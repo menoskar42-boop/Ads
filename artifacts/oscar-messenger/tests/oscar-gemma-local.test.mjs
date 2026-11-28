@@ -26,7 +26,7 @@ test("Oscar static hosting streams large Gemma model files and supports resumabl
   assert.match(server, /fs\.createReadStream\(filePath\)/);
   assert.match(server, /accept-ranges.*bytes/);
   assert.match(server, /content-range/);
-  assert.match(server, /method === "HEAD"/);
+  assert.match(server, /method === ['"]HEAD['"]/);
   assert.doesNotMatch(server, /res\.end\(fs\.readFileSync\(filePath\)\)/);
 });
 
