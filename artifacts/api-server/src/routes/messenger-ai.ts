@@ -252,11 +252,10 @@ export function createMessengerAiRouter(dependencies: Dependencies = {}) {
       return;
     }
     const responseType =
-      result.message.inputType === "voice"
+      result.message.responseType ??
+      (result.message.inputType === "voice" || history.responseMode === "voice"
         ? "voice"
-        : history.responseMode === "voice"
-          ? "voice"
-          : "text";
+        : "text");
     const saved = await saveOscarAiAssistantMessage(
       pool,
       String(res.locals.userId),
