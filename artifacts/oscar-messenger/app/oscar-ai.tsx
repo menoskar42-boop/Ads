@@ -64,7 +64,9 @@ export default function OscarAiChatScreen() {
 
   const playAudioBytes = async (bytes: Uint8Array, mimeType: string) => {
     if (Platform.OS === "web") {
-      const uri = URL.createObjectURL(new Blob([bytes], { type: mimeType }));
+      const audioBuffer = new ArrayBuffer(bytes.byteLength);
+      new Uint8Array(audioBuffer).set(bytes);
+      const uri = URL.createObjectURL(new Blob([audioBuffer], { type: mimeType }));
       const audio = new Audio(uri);
       audio.onended = () => URL.revokeObjectURL(uri);
       await audio.play();
