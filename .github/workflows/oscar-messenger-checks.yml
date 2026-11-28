@@ -61,3 +61,4 @@ jobs:
           artifacts/oscar-messenger/tests/web-calls.test.mjs
           artifacts/oscar-messenger/tests/oscar-call-vad.test.mjs
           artifacts/oscar-messenger/tests/oscar-gemma-local.test.mjs
+          artifacts/oscar-messenger/tests/web-voice.test.mjs
