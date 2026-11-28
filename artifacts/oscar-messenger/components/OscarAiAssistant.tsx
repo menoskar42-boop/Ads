@@ -464,7 +464,7 @@ export function OscarAiAssistant({ getToken }: { getToken: () => Promise<string 
             })),
           };
         }
-        const terms = query.split(/\\s+/).filter(Boolean);
+        const terms = query.split(/\s+/).filter(Boolean);
         const found = messages.filter(({ message }) =>
           terms.every((term) => message.body.toLocaleLowerCase("ar").includes(term)),
         ).slice(0, 10);
@@ -516,7 +516,7 @@ export function OscarAiAssistant({ getToken }: { getToken: () => Promise<string 
         }
         const query = typeof args.query === "string" ? args.query.trim().toLocaleLowerCase("ar") : "";
         if (!query) return { error: "اكتب كلمة أو عبارة للبحث عنها." };
-        const terms = query.split(/\\s+/).filter(Boolean);
+        const terms = query.split(/\s+/).filter(Boolean);
         const matchesFound = messages.filter((message) => terms.every((term) => message.text.toLocaleLowerCase("ar").includes(term))).slice(0, 8);
         return {
           scope: requestedContact ? "آخر 50 رسالة في المحادثة المختارة" : "آخر 50 رسالة من أحدث 20 محادثة فقط",
