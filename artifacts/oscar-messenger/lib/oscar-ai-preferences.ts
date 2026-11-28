@@ -101,6 +101,23 @@ export function writeOscarAiMessageMode(mode: OscarAiMessageMode): void {
   }
 }
 
+// Preferred response format for the persistent Oscar AI chat. Auto mirrors the incoming message.
+const CHAT_RESPONSE_MODE_KEY = "messenger.oscar-ai.chat-response-mode.v1";
+export type OscarAiChatResponseMode = "auto" | "text" | "voice";
+
+export function readOscarAiChatResponseMode(): OscarAiChatResponseMode {
+  const value = storage()?.getItem(CHAT_RESPONSE_MODE_KEY);
+  return value === "text" || value === "voice" ? value : "auto";
+}
+
+export function writeOscarAiChatResponseMode(mode: OscarAiChatResponseMode): void {
+  try {
+    storage()?.setItem(CHAT_RESPONSE_MODE_KEY, mode);
+  } catch {
+    // Defaults to auto when local storage is unavailable.
+  }
+}
+
 const TTS_PROVIDER_KEY = "messenger.oscar-ai.tts-provider.v1";
 export type OscarAiTtsProvider = "web-speech" | "gemini-tts";
 
