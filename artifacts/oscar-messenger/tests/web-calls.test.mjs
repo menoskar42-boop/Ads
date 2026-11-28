@@ -159,7 +159,7 @@ test("Oscar call assistant is opt-in and sends only the remote participant audio
 });
 
 
-test("Oscar call greeting is fixed, uses the saved profile name, and changes by local time", () => {
+test("Oscar call greeting is fixed, uses the saved profile name, and changes by Cairo time", () => {
   assert.equal(
     buildOscarCallGreeting("مينا", new Date(2026, 0, 1, 8, 0)),
     "صباح الخير، أنا مساعد مستر مينا. سعيد بالتواصل مع حضرتك. أقدر أساعد حضرتك في إيه؟",
@@ -172,6 +172,8 @@ test("Oscar call greeting is fixed, uses the saved profile name, and changes by 
     buildOscarCallGreeting("مستر مينا", new Date(2026, 0, 1, 19, 0)),
     "مساء الخير، أنا مساعد مستر مينا. سعيد بالتواصل مع حضرتك. أقدر أساعد حضرتك في إيه؟",
   );
+  assert.match(buildOscarCallGreeting("مينا", new Date("2026-01-01T02:00:00Z")), /^مساء الخير/);
+  assert.match(buildOscarCallGreeting("مينا", new Date("2026-01-01T04:00:00Z")), /^صباح الخير/);
 });
 
 test("the call assistant caches its fixed greeting recording and plays it before listening", () => {
