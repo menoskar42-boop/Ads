@@ -17,6 +17,7 @@ import { Avatar } from "../components/Avatar";
 import { InviteActions } from "../components/InviteActions";
 import { KeyboardAwareScrollViewCompat } from "../components/KeyboardAwareScrollViewCompat";
 import { PhoneNumberForm } from "../components/PhoneNumberForm";
+import { OscarAiManagementSettings } from "../components/OscarAiManagementSettings";
 import { ProfileAvatarSettings } from "../components/ProfileAvatarSettings";
 import { Notice, PrimaryButton, Screen } from "../components/Screen";
 import {
@@ -136,6 +137,7 @@ export default function SettingsScreen() {
         />
       )}
       {Platform.OS === "web" && <OscarAiWakeSettings defaultCallOwnerName={current?.displayName || ""} />}
+      {Platform.OS === "web" && <OscarAiManagementSettings getToken={getToken} />}
       {Platform.OS === "web" && <WebPushSettings getToken={getToken} />}
       <Notice>
         <Text style={styles.noticeTitle}>التحديثات</Text>
