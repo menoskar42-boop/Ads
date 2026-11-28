@@ -13,6 +13,11 @@ import {
   listAiReminders,
 } from "../lib/messenger-ai-reminders.ts";
 import {
+  createAiMessageRule,
+  deleteAiMessageRule,
+  listAiMessageRules,
+} from "../lib/messenger-ai-rules.ts";
+import {
   baseAudioType,
   listenAndRespond,
   listenAndReplyForCall,
@@ -106,6 +111,60 @@ export function createMessengerAiRouter(dependencies: Dependencies = {}) {
       return;
     }
     res.json({ cancelled: result.cancelled });
+  });
+
+  router.post("/messenger/ai/tools/message-rule", requireAuth, async (req, res) => {
+    if (req.body?.confirmed !== true) {
+      res.status(400).json({ error: "لازم تأكد إنشاء القاعدة الأول." });
+      return;
+    }
+    const pool = await reminderPool();
+    if (!pool) {
+      res.status(503).json({ error: "تخزين Messenger غير متاح." });
+      return;
+    }
+    const action = req.body?.action === "reply" ? "reply" : req.body?.action === "ring" ? "ring" : "";
+    const result = await createAiMessageRule(
+      pool,
+      String(res.locals.userId),
+      typeof req.body?.conversationId === "string" ? req.body.conversationId : "",
+      action as "ring" | "reply",
+      typeof req.body?.replyText === "string" ? req.body.replyText : null,
+      req.body?.repeat === true,
+    );
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    res.status(201).json({ id: result.id });
+  });
+
+  router.get("/messenger/ai/rules", requireAuth, async (_req, res) => {
+    const pool = await reminderPool();
+    if (!pool) {
+      res.status(503).json({ error: "تخزين Messenger غير متاح." });
+      return;
+    }
+    const result = await listAiMessageRules(pool, String(res.locals.userId));
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    res.json({ rules: result.rules });
+  });
+
+  router.delete("/messenger/ai/rules/:id", requireAuth, async (req, res) => {
+    const pool = await reminderPool();
+    if (!pool) {
+      res.status(503).json({ error: "تخزين Messenger غير متاح." });
+      return;
+    }
+    const result = await deleteAiMessageRule(pool, String(res.locals.userId), String(req.params.id));
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    res.json({ deleted: result.deleted });
   });
 
   router.post("/messenger/ai/live-session", requireAuth, async (req, res) => {
