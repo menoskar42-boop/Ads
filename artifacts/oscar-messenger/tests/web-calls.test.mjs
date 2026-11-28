@@ -193,3 +193,10 @@ test("the call assistant caches its fixed greeting recording and plays it before
   assert.match(assistant, /await speak\(buildOscarCallGreeting/);
   assert.match(controller, /ownProfile\.data\?\.profile\?\.displayName/);
 });
+
+test("Oscar AI holds a screen wake lock during assisted calls and reacquires after visibility returns", () => {
+  const assistant = readFileSync(new URL("../components/useOscarCallAssistant.ts", import.meta.url), "utf8");
+  assert.match(assistant, /wakeLockApi\.request\("screen"\)/);
+  assert.match(assistant, /visibilitychange/);
+  assert.match(assistant, /acquired\.release\(\)/);
+});
