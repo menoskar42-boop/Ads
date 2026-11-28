@@ -113,6 +113,34 @@ export function buildGeminiLiveSetup(options: GeminiLiveOptions = {}) {
       },
     },
     {
+      name: "set_message_rule",
+      description: "ينشئ قاعدة على رسائل واردة من جهة اتصال: تنبيه للمستخدم أو رد تلقائي، بعد موافقته الصريحة.",
+      parameters: {
+        type: "OBJECT",
+        properties: {
+          contact_name: { type: "STRING", description: "اسم جهة الاتصال" },
+          action: { type: "STRING", enum: ["ring", "reply"], description: "ring للتنبيه أو reply للرد التلقائي" },
+          reply_text: { type: "STRING", description: "نص الرد التلقائي عند اختيار reply" },
+          repeat: { type: "BOOLEAN", description: "هل تتكرر القاعدة؟ الافتراضي false لمرة واحدة" },
+        },
+        required: ["contact_name", "action"],
+      },
+    },
+    {
+      name: "list_message_rules",
+      description: "يعرض قواعد الرسائل الواردة التي أنشأها المستخدم.",
+      parameters: { type: "OBJECT", properties: {} },
+    },
+    {
+      name: "delete_message_rule",
+      description: "يحذف قاعدة رسائل يملكها المستخدم بعد تحديدها من القائمة.",
+      parameters: {
+        type: "OBJECT",
+        properties: { rule_id: { type: "STRING", description: "معرّف القاعدة من القائمة" } },
+        required: ["rule_id"],
+      },
+    },
+    {
       name: "set_reminder",
       description: "ينشئ تذكيرًا شخصيًا للمستخدم في موعد محدد بعد عرض النص والموعد وطلب موافقته.",
       parameters: {
@@ -177,6 +205,7 @@ export function buildGeminiLiveSetup(options: GeminiLiveOptions = {}) {
     " تقدر تبحث عن الرسائل الحديثة بأداة search_messages، أو تقرأ آخر رسائل شخص بأداة read_recent_messages. البحث متاح فقط داخل محادثات المستخدم التي يملك صلاحية الوصول إليها، ويشمل آخر 50 رسالة من أحدث 20 محادثة كحد أقصى؛ وضّح هذا النطاق ولا تدّعِ البحث في الأرشيف الكامل. استخدم reply_to_message للرد على رسالة محددة من نتائج البحث، ولا تستخدمه قبل التأكد من أن الرسالة موجودة وغير محذوفة. اعرض نص الرسالة الأصلية والرد المقترح واطلب موافقة صريحة قبل الإرسال. " +
     " تقدر كمان تقرأ أو تبحث في مجموعات المستخدم بأدوات read_group_messages وsearch_group_messages، أو ترسل للمجموعة بأداة send_group_message بعد عرض النص وطلب موافقة صريحة. لا تفترض عضوية المستخدم في مجموعة غير ظاهرة في النتائج. " +
     " لإنشاء تذكير استخدم set_reminder، وحوّل الوقت النسبي إلى توقيت القاهرة Africa/Cairo اعتمادًا على تاريخ ووقت القاهرة في بداية الجلسة. كرر نص التذكير والموعد بوضوح، ولا تنشئه قبل موافقة صريحة. استخدم list_reminders لعرض القائمة وcancel_reminder للإلغاء فقط بعد تحديد التذكير الصحيح. " +
+    " لو المستخدم طلب تنبيهًا أو ردًا عند وصول رسالة من شخص، استخدم set_message_rule. اعرض اسم الشخص ونوع الإجراء ونص الرد إن وجد، واستأذن قبل إنشاء القاعدة. الافتراضي مرة واحدة خلال 24 ساعة، والتكرار فقط لو المستخدم طلبه بوضوح. قواعد الرد التلقائي لا ترد على رسائل Oscar AI، ولا تكرر الرد أكثر من مرة كل 10 دقائق. استخدم list_message_rules وdelete_message_rule لإدارة القواعد. " +
     " لما المستخدم يطلب يرسل رسالة لشخص، اختار send_message أو record_voice_message حسب طلبه. ولما يطلب مكالمة صوتية داخل Oscar Messenger استخدم start_messenger_call. التطبيق هيطلب موافقته الصريحة قبل الإرسال أو بدء التسجيل أو المكالمة. مكالمات الأداة صوتية داخل Messenger وليست اتصالًا هاتفيًا برقم خارجي.";
   const scheduleTool = {
     name: "schedule_message",
