@@ -136,7 +136,7 @@ function serveWebFile(urlPath, res, method, req) {
     return;
   }
 
-  const relativePath = decodedPath.replace(/^\\/+/, '');
+  const relativePath = decodedPath.replace(/^\/+/, '');
   const requestedPath = path.resolve(WEB_ROOT, relativePath);
   if (
     requestedPath !== WEB_ROOT &&
@@ -170,7 +170,7 @@ function serveWebFile(urlPath, res, method, req) {
   const fileSize = fs.statSync(filePath).size;
   const isHashedAsset =
     ext !== '.html' &&
-    /(?:^|[-.])[a-zA-Z0-9_-]{8,}(?:\\.|$)/.test(path.basename(filePath));
+    /(?:^|[-.])[a-zA-Z0-9_-]{8,}(?:\.|$)/.test(path.basename(filePath));
   const cacheControl = ext === '.html'
     ? 'no-cache'
     : isHashedAsset
@@ -191,7 +191,7 @@ function serveWebFile(urlPath, res, method, req) {
 
   const rangeHeader = req?.headers?.range;
   if (rangeHeader) {
-    const match = /^bytes=(\\d*)-(\\d*)$/.exec(rangeHeader.trim());
+    const match = /^bytes=(\d*)-(\d*)$/.exec(rangeHeader.trim());
     if (!match || (!match[1] && !match[2])) {
       res.writeHead(416, { 'content-range': `bytes */${fileSize}` });
       res.end();
