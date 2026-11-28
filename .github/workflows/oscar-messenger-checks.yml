@@ -55,4 +55,8 @@ jobs:
         run: pnpm --filter @workspace/oscar-messenger typecheck
 
       - name: Run focused Messenger AI tests
-        run: pnpm dlx tsx@4.21.0 --test artifacts/api-server/tests/messenger-ai-turn.test.mjs
+        run: >-
+          pnpm dlx tsx@4.21.0 --test
+          artifacts/api-server/tests/messenger-ai-turn.test.mjs
+          artifacts/oscar-messenger/tests/web-calls.test.mjs
+          artifacts/oscar-messenger/tests/oscar-call-vad.test.mjs
