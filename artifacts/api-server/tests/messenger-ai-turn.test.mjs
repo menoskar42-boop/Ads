@@ -214,7 +214,7 @@ test("call audio replies are restricted, short, and never expose messaging tools
   };
   const result = await listenAndReplyForCall("secret", Buffer.from("remote-audio"), "audio/webm", [], fetcher);
   assert.deepEqual(result, { ok: true, transcript: "إزيك", reply: "أهلاً، أنا أوسكار المساعد الذكي." });
-  assert.match(calls[0].url, /gemini-3\\.5-flash-lite:generateContent$/);
+  assert.match(calls[0].url, /gemini-3\.5-flash-lite:generateContent$/);
   assert.equal(calls[0].headers["x-goog-api-key"], "secret");
   assert.match(calls[0].body.systemInstruction.parts[0].text, /لا تتظاهر أنك صاحب الحساب/);
   assert.match(calls[0].body.systemInstruction.parts[0].text, /لا تستخدم أدوات/);
