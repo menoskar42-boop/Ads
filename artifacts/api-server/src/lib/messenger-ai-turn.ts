@@ -25,7 +25,7 @@ const AUDIO_TYPES = new Set([
   "audio/mpeg",
   "audio/aac",
 ]);
-const BUSY_ERROR = "Gemini مشغول دلوقتى (حد الطلبات). استنى دقيقة وجرّب.";
+const BUSY_ERROR = "وصلت للحد المسموح من استخدام Oscar AI حاليًا. استنى دقيقة وجرب تاني.";
 const REPLY_ERROR = "Oscar AI ماقدرش يرد. جرّب تانى.";
 
 type Fetcher = typeof fetch;
