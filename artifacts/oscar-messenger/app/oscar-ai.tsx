@@ -27,6 +27,7 @@ export default function OscarAiChatScreen() {
   const [voiceVisible, setVoiceVisible] = useState(false);
   const [voiceBusy, setVoiceBusy] = useState(false);
   const [voiceOverride, setVoiceOverride] = useState<"auto" | "text" | "voice">("auto");
+  const [audioBusyId, setAudioBusyId] = useState("");
   const audioPlayer = useAudioPlayer(null);
   const list = useRef<FlatList<ChatMessage>>(null);
   const replyAudioFile = useRef<File | null>(null);
@@ -57,20 +58,51 @@ export default function OscarAiChatScreen() {
 
   useEffect(() => { if (isLoaded && isSignedIn) void load(); }, [isLoaded, isSignedIn, load]);
 
-  const playReplyAudio = async (base64: string, mimeType: string) => {
+  const playAudioBytes = async (bytes: Uint8Array, mimeType: string) => {
     if (Platform.OS === "web") {
-      const uri = `data:${mimeType};base64,${base64}`;
+      const uri = URL.createObjectURL(new Blob([bytes], { type: mimeType }));
       const audio = new Audio(uri);
+      audio.onended = () => URL.revokeObjectURL(uri);
       await audio.play();
       return;
     }
-    const bytes = Uint8Array.from(atob(base64), (character) => character.charCodeAt(0));
     replyAudioFile.current?.delete();
-    const file = new File(Paths.cache, `oscar-ai-reply-${Crypto.randomUUID()}.wav`);
+    const extension = mimeType.includes("wav") ? "wav" : "audio";
+    const file = new File(Paths.cache, `oscar-ai-reply-${Crypto.randomUUID()}.${extension}`);
     await file.write(bytes);
     replyAudioFile.current = file;
     audioPlayer.replace({ uri: file.uri });
     audioPlayer.play();
+  };
+
+  const playReplyAudio = async (base64: string, mimeType: string) => {
+    await playAudioBytes(
+      Uint8Array.from(atob(base64), (character) => character.charCodeAt(0)),
+      mimeType,
+    );
+  };
+
+  const replayMessage = async (message: ChatMessage) => {
+    if (audioBusyId) return;
+    setAudioBusyId(message.id);
+    try {
+      const token = await getToken();
+      if (!token) throw new Error("انتهت جلسة الدخول.");
+      const response = await expoFetch(apiUrl("/api/messenger/ai/tts"), {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ text: message.content, voice: "female" }),
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(typeof data.error === "string" ? data.error : "تعذر إنشاء الصوت.");
+      }
+      await playAudioBytes(new Uint8Array(await response.arrayBuffer()), response.headers.get("content-type") || "audio/wav");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "تعذر تشغيل الرد الصوتي.");
+    } finally {
+      setAudioBusyId("");
+    }
   };
 
   const sendVoice = async (uri: string, _durationMs: number, contentType: "audio/mp4" | "audio/webm") => {
@@ -137,7 +169,7 @@ export default function OscarAiChatScreen() {
           data={chat?.messages ?? []}
           keyExtractor={(item) => item.id}
           ListEmptyComponent={<View style={styles.welcome}><Ionicons name="sparkles" size={30} color={colors.blue} /><Text style={styles.welcomeTitle}>أهلاً بيك، أنا Oscar</Text><Text style={styles.welcomeText}>اكتب سؤالك أو ابعتلي اللي محتاج مساعدة فيه.</Text></View>}
-          renderItem={({ item }) => <View style={[styles.bubble, item.role === "user" ? styles.userBubble : styles.aiBubble]}><Text style={styles.messageText}>{item.content}</Text>{item.role === "assistant" && item.responseType === "voice" ? <Text style={styles.voiceLabel}>رد صوتي</Text> : null}</View>}
+          renderItem={({ item }) => <View style={[styles.bubble, item.role === "user" ? styles.userBubble : styles.aiBubble]}><Text style={styles.messageText}>{item.content}</Text>{item.role === "assistant" && item.responseType === "voice" ? <Pressable accessibilityRole="button" onPress={() => void replayMessage(item)} style={styles.replay}>{audioBusyId === item.id ? <ActivityIndicator size="small" color={colors.blue} /> : <Ionicons name="volume-high" size={17} color={colors.blue} />}<Text style={styles.voiceLabel}>تشغيل الرد الصوتي</Text></Pressable> : null}</View>}
         />
       )}
       {!!error && <Text style={styles.error}>{error}</Text>}
@@ -186,7 +218,8 @@ const styles = StyleSheet.create({
   modeButton: { minWidth: 48, height: 44, paddingHorizontal: 8, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: colors.surface },
   modeText: { color: colors.blue, fontSize: 11, fontWeight: "700" },
   mic: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: colors.surface },
-  voiceLabel: { color: colors.blue, fontSize: 11, marginTop: 5, textAlign: "right" },
+  voiceLabel: { color: colors.blue, fontSize: 11, textAlign: "right" },
+  replay: { flexDirection: "row-reverse", alignItems: "center", gap: 6, marginTop: 7 },
   send: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.blue, alignItems: "center", justifyContent: "center" },
   disabled: { opacity: 0.45 },
   error: { color: colors.red, paddingHorizontal: 14, paddingVertical: 6, textAlign: "right" },
