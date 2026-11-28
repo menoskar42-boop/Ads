@@ -40,6 +40,14 @@ const inbox = readFileSync(
   path.join(repoRoot, "artifacts/oscar-messenger/app/index.tsx"),
   "utf8",
 );
+const aiRoute = readFileSync(
+  path.join(repoRoot, "artifacts/api-server/src/routes/messenger-ai.ts"),
+  "utf8",
+);
+const aiChatStore = readFileSync(
+  path.join(repoRoot, "artifacts/api-server/src/lib/messenger-ai-chat.ts"),
+  "utf8",
+);
 
 test("web recording selects only supported webm or mp4 formats", () => {
   assert.equal(
@@ -78,6 +86,22 @@ test("web recorder requests the microphone on tap and handles denial, cancel, li
   assert.match(modal, /تعذر إرسال التسجيل/);
   assert.match(modal, /navigator\.permissions\?\.query/);
   assert.match(modal, /name: "microphone"/);
+});
+
+test("Oscar AI search covers persisted conversation history through an authenticated endpoint", () => {
+  assert.match(oscarAi, /accessibilityLabel="ابحث في محادثة Oscar AI"/);
+  assert.match(oscarAi, /\/api\/messenger\/ai\/chat\/search\?query=/);
+  assert.match(oscarAi, /encodeURIComponent\(query\)/);
+  assert.match(aiRoute, /router\.get\("\/messenger\/ai\/chat\/search"/);
+  assert.match(aiRoute, /searchOscarAiChatMessages\(pool, String\(res\.locals\.userId\), query\)/);
+  assert.match(aiChatStore, /FROM messenger_ai_messages m[\s\S]*WHERE c\.user_id = \$1 AND m\.content ILIKE/);
+  assert.match(aiChatStore, /LIMIT 100/);
+});
+
+test("Oscar AI send failures remain visible after refreshing the saved user message", () => {
+  const sendBlock = oscarAi.slice(oscarAi.indexOf("const send = async"), oscarAi.indexOf("return (", oscarAi.indexOf("const send = async")));
+  assert.match(sendBlock, /await load\(\);[\s\S]*setError\(failureMessage\)/);
+  assert.match(oscarAi, /setError\(e instanceof Error \? e\.message : "تعذر تحميل المحادثة\."/);
 });
 
 test("Oscar AI is displayed as the first pinned contact-style inbox row", () => {
