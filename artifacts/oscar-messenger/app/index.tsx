@@ -286,33 +286,6 @@ export default function InboxScreen() {
                 size={54}
               />
             </View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="افتح محادثة Oscar AI"
-              onPress={() => router.push("/oscar-ai")}
-              style={({ pressed }) => ({
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 12,
-                marginTop: 18,
-                marginBottom: 10,
-                padding: 14,
-                borderRadius: 16,
-                borderWidth: 1,
-                borderColor: colors.blue,
-                backgroundColor: colors.surface,
-                opacity: pressed ? 0.75 : 1,
-              })}
-            >
-              <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.blue, alignItems: "center", justifyContent: "center" }}>
-                <Ionicons name="sparkles" size={23} color="#fff" />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={{ color: colors.text, fontSize: 16, fontWeight: "700", textAlign: "right" }}>Oscar AI</Text>
-                <Text style={{ color: colors.muted, fontSize: 12, textAlign: "right", marginTop: 3 }}>محادثتك المستمرة مع مساعدك الذكي</Text>
-              </View>
-              <Ionicons name="chevron-forward" size={19} color={colors.blue} />
-            </Pressable>
             <OscarAiAssistant getToken={getToken} />
             <View style={styles.messageSearch}>
               <Ionicons name="search-outline" size={19} color={colors.muted} />
@@ -423,6 +396,26 @@ export default function InboxScreen() {
                 </Pressable>
               </View>
             </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="افتح محادثة Oscar AI المثبتة"
+              onPress={() => router.push("/oscar-ai")}
+              style={({ pressed }) => [styles.conversation, pressed && styles.pressed]}
+            >
+              <View style={styles.oscarAvatar}>
+                <Ionicons name="sparkles" size={22} color="#fff" />
+              </View>
+              <View style={styles.conversationText}>
+                <View style={styles.nameLine}>
+                  <Text numberOfLines={1} style={styles.peerName}>📌 Oscar AI</Text>
+                  <Text style={styles.time}>دائمًا</Text>
+                </View>
+                <View style={styles.previewLine}>
+                  <Text numberOfLines={1} style={styles.preview}>مساعدك الذكي، اضغط لفتح المحادثة</Text>
+                </View>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={colors.blue} />
+            </Pressable>
             {!!actionError && <Text style={styles.actionError}>{actionError}</Text>}
             {features.isError && (
               <Text style={styles.featureHint}>تعذر التحقق من تثبيت ميزات إدارة المحادثات.</Text>
@@ -662,6 +655,7 @@ const styles = StyleSheet.create({
   count: { color: colors.muted, fontSize: 13 },
   list: { gap: 8, paddingBottom: 20 },
   conversation: { minHeight: 78, padding: 12, borderRadius: 17, backgroundColor: colors.surface, flexDirection: "row", alignItems: "center", gap: 10, borderWidth: 1, borderColor: "#202B3D" },
+  oscarAvatar: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.blue, alignItems: "center", justifyContent: "center" },
   conversationText: { flex: 1, gap: 8 },
   conversationMenu: { width: 28, height: 38, alignItems: "center", justifyContent: "center", borderRadius: 10, backgroundColor: colors.surfaceRaised },
   menuDisabled: { opacity: 0.45 },
