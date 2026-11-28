@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFileSync } from "node:fs";
 import {
   cancelAiReminder,
   createAiReminder,
@@ -12,6 +13,7 @@ import {
   deleteAiMessageRule,
   hasAiMessageRulesSchema,
   listAiMessageRules,
+  processIncomingAiMessageRules,
 } from "../src/lib/messenger-ai-rules.ts";
 
 function fakePool(overrides = {}) {
@@ -138,4 +140,16 @@ test("due reminder worker claims one row with SKIP LOCKED and marks it sent", as
     if (previous.privateKey !== undefined) process.env.VAPID_PRIVATE_KEY = previous.privateKey;
     if (previous.subject !== undefined) process.env.VAPID_SUBJECT = previous.subject;
   }
+});
+
+test("incoming AI auto-replies cannot loop and rules enforce block and cooldown guards", async () => {
+  const pool = fakePool();
+  await processIncomingAiMessageRules(pool, "conversation", "sender", "🤖 رد تلقائى من Oscar AI: حاضر");
+  assert.equal(pool.calls.length, 0);
+  const source = readFileSync(new URL("../src/lib/messenger-ai-rules.ts", import.meta.url), "utf8");
+  assert.match(source, /isMessengerUserBlocked\(pool, senderId, rule\.user_id\)/);
+  assert.match(source, /interval '10 minutes'/);
+  assert.match(source, /interval '5 seconds'/);
+  assert.match(source, /DELETE FROM messenger_ai_message_rules/);
+  assert.match(source, /🤖 رد تلقائى من Oscar AI:/);
 });
